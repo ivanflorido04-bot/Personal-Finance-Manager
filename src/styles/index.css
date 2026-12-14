@@ -1,0 +1,24 @@
+@import 'tailwindcss';
+
+/*
+ * Tokens de diseño. Cada variable genera utilidades de Tailwind:
+ * --color-brand-600 → bg-brand-600, text-brand-600, etc.
+ */
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+  --color-brand-50: oklch(0.97 0.02 165);
+  --color-brand-100: oklch(0.93 0.05 165);
+  --color-brand-500: oklch(0.66 0.15 165);
+  --color-brand-600: oklch(0.57 0.14 165);
+  --color-brand-700: oklch(0.49 0.12 165);
+
+  --color-income: oklch(0.6 0.15 150);
+  --color-expense: oklch(0.58 0.2 25);
+}
+
+@layer base {
+  html {
+    @apply bg-slate-50 text-slate-900 antialiased;
+  }
+}
