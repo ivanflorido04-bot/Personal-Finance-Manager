@@ -1,14 +1,9 @@
-const DEFAULT_LOCALE = 'es-ES'
-const DEFAULT_CURRENCY = 'EUR'
+export { formatMoney, formatMoneyCompact, splitMoney } from './money'
+export { formatDayHeading, formatMonth, formatShortDate } from './dates'
 
-export function formatCurrency(
-  amount: number,
-  currency: string = DEFAULT_CURRENCY,
-  locale: string = DEFAULT_LOCALE,
-) {
-  return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(amount)
-}
-
-export function formatDate(date: Date | string, locale: string = DEFAULT_LOCALE) {
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(date))
+export function formatPercent(value: number, fractionDigits = 0) {
+  return new Intl.NumberFormat('es-ES', {
+    style: 'percent',
+    maximumFractionDigits: fractionDigits,
+  }).format(value)
 }

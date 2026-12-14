@@ -1,0 +1,242 @@
+import { create } from 'zustand'
+import { createJSONStorage, persist } from 'zustand/middleware'
+
+import { INITIAL_BALANCE_CATEGORY } from '@/features/transactions/categories'
+import { today, type ISODate } from '@/lib/dates'
+import { getSavedByGoal } from '@/lib/finance'
+import { createId } from '@/lib/id'
+import { type Cents } from '@/lib/money'
+import {
+  type FinanceData,
+  type Goal,
+  type PlannedPurchase,
+  type ThemePreference,
+  type Transaction,
+} from '@/types/models'
+
+export const STORAGE_KEY = 'pfm-data'
+export const STORAGE_VERSION = 1
+
+export type TransactionInput = Omit<Transaction, 'id' | 'createdAt'>
+export type GoalInput = Omit<Goal, 'id' | 'createdAt'>
+export type PlannedInput = Omit<PlannedPurchase, 'id' | 'createdAt' | 'status' | 'doneAt'>
+
+interface Actions {
+  completeOnboarding: (input: { name: string; initialBalance: Cents }) => void
+  updateProfile: (input: { name: string }) => void
+  setTheme: (theme: ThemePreference) => void
+
+  addTransaction: (input: TransactionInput) => void
+  updateTransaction: (id: string, input: TransactionInput) => void
+  deleteTransaction: (id: string) => void
+
+  addGoal: (input: GoalInput) => string
+  updateGoal: (id: string, input: GoalInput) => void
+  deleteGoal: (id: string) => void
+  /** Positivo = apartar dinero; negativo = retirarlo. */
+  addContribution: (goalId: string, amount: Cents, date?: ISODate) => void
+  deleteContribution: (id: string) => void
+
+  addPlanned: (input: PlannedInput) => void
+  updatePlanned: (id: string, input: PlannedInput) => void
+  deletePlanned: (id: string) => void
+  /** Crea el gasto real y, si la compra está vinculada a un objetivo, usa ese dinero. */
+  completePlanned: (id: string, input: { amount: Cents; date: ISODate }) => void
+
+  replaceAll: (data: FinanceData) => void
+  resetAll: () => void
+}
+
+export type FinanceState = FinanceData & Actions
+
+export const emptyData: FinanceData = {
+  profile: null,
+  transactions: [],
+  goals: [],
+  contributions: [],
+  planned: [],
+  settings: { theme: 'system' },
+}
+
+const now = () => new Date().toISOString()
+
+export const useFinanceStore = create<FinanceState>()(
+  persist(
+    (set, get) => ({
+      ...emptyData,
+
+      completeOnboarding: ({ name, initialBalance }) => {
+        const createdAt = now()
+        set({
+          profile: { name: name.trim(), createdAt },
+          transactions:
+            initialBalance > 0
+              ? [
+                  {
+                    id: createId(),
+                    type: 'income',
+                    amount: initialBalance,
+                    categoryId: INITIAL_BALANCE_CATEGORY,
+                    note: '',
+                    date: today(),
+                    createdAt,
+                  },
+                ]
+              : [],
+        })
+      },
+
+      updateProfile: ({ name }) => {
+        const profile = get().profile
+        if (profile) set({ profile: { ...profile, name: name.trim() } })
+      },
+
+      setTheme: (theme) => {
+        set((s) => ({ settings: { ...s.settings, theme } }))
+      },
+
+      addTransaction: (input) => {
+        set((s) => ({
+          transactions: [...s.transactions, { ...input, id: createId(), createdAt: now() }],
+        }))
+      },
+
+      updateTransaction: (id, input) => {
+        set((s) => ({
+          transactions: s.transactions.map((t) => (t.id === id ? { ...t, ...input } : t)),
+        }))
+      },
+
+      deleteTransaction: (id) => {
+        set((s) => ({
+          transactions: s.transactions.filter((t) => t.id !== id),
+        }))
+      },
+
+      addGoal: (input) => {
+        const id = createId()
+        set((s) => ({ goals: [...s.goals, { ...input, id, createdAt: now() }] }))
+        return id
+      },
+
+      updateGoal: (id, input) => {
+        set((s) => ({ goals: s.goals.map((g) => (g.id === id ? { ...g, ...input } : g)) }))
+      },
+
+      deleteGoal: (id) => {
+        // El dinero apartado vuelve al disponible al borrar sus aportaciones.
+        set((s) => ({
+          goals: s.goals.filter((g) => g.id !== id),
+          contributions: s.contributions.filter((c) => c.goalId !== id),
+          planned: s.planned.map((p) => (p.goalId === id ? { ...p, goalId: null } : p)),
+        }))
+      },
+
+      addContribution: (goalId, amount, date = today()) => {
+        if (amount === 0) return
+        set((s) => ({
+          contributions: [
+            ...s.contributions,
+            { id: createId(), goalId, amount, date, createdAt: now() },
+          ],
+        }))
+      },
+
+      deleteContribution: (id) => {
+        set((s) => ({ contributions: s.contributions.filter((c) => c.id !== id) }))
+      },
+
+      addPlanned: (input) => {
+        set((s) => ({
+          planned: [
+            ...s.planned,
+            { ...input, id: createId(), createdAt: now(), status: 'pending', doneAt: null },
+          ],
+        }))
+      },
+
+      updatePlanned: (id, input) => {
+        set((s) => ({ planned: s.planned.map((p) => (p.id === id ? { ...p, ...input } : p)) }))
+      },
+
+      deletePlanned: (id) => {
+        set((s) => ({ planned: s.planned.filter((p) => p.id !== id) }))
+      },
+
+      completePlanned: (id, { amount, date }) => {
+        const state = get()
+        const purchase = state.planned.find((p) => p.id === id)
+        if (!purchase) return
+        const createdAt = now()
+
+        const contributions = [...state.contributions]
+        if (purchase.goalId) {
+          const saved = getSavedByGoal(state.contributions).get(purchase.goalId) ?? 0
+          const fromGoal = Math.min(Math.max(0, saved), amount)
+          if (fromGoal > 0) {
+            contributions.push({
+              id: createId(),
+              goalId: purchase.goalId,
+              amount: -fromGoal,
+              date,
+              createdAt,
+            })
+          }
+        }
+
+        set({
+          contributions,
+          transactions: [
+            ...state.transactions,
+            {
+              id: createId(),
+              type: 'expense',
+              amount,
+              categoryId: purchase.categoryId,
+              note: purchase.name,
+              date,
+              createdAt,
+            },
+          ],
+          planned: state.planned.map((p) =>
+            p.id === id ? { ...p, status: 'done', doneAt: date } : p,
+          ),
+        })
+      },
+
+      replaceAll: (data) => {
+        set({ ...data })
+      },
+
+      resetAll: () => {
+        set({ ...emptyData, settings: get().settings })
+      },
+    }),
+    {
+      name: STORAGE_KEY,
+      version: STORAGE_VERSION,
+      storage: createJSONStorage(() => localStorage),
+      partialize: ({ profile, transactions, goals, contributions, planned, settings }) => ({
+        profile,
+        transactions,
+        goals,
+        contributions,
+        planned,
+        settings,
+      }),
+      // Cuando cambie el formato de los datos, se sube STORAGE_VERSION y se migra aquí.
+      migrate: (persisted) => persisted as FinanceData,
+    },
+  ),
+)
+
+export function selectData(s: FinanceState): FinanceData {
+  return {
+    profile: s.profile,
+    transactions: s.transactions,
+    goals: s.goals,
+    contributions: s.contributions,
+    planned: s.planned,
+    settings: s.settings,
+  }
+}

@@ -1,38 +1,51 @@
-import { cn } from '@/lib/cn'
-import { formatCurrency, formatDate } from '@/lib/format'
+import { ListGroup } from '@/components/ui'
+import { formatDayHeading } from '@/lib/dates'
+import { groupByDate, sumBy, type Movement } from '@/lib/finance'
+import { Money } from '@/components/ui'
+import { type Goal } from '@/types/models'
 
-import { type Transaction } from '../types'
+import { MovementRow } from './MovementRow'
 
 interface TransactionListProps {
-  transactions: readonly Transaction[]
+  movements: readonly Movement[]
+  goals: Map<string, Goal>
+  onSelect: (movement: Movement) => void
 }
 
-export function TransactionList({ transactions }: TransactionListProps) {
-  if (transactions.length === 0) {
-    return <p className="text-sm text-slate-500">Todavía no hay movimientos.</p>
-  }
-
+/** Movimientos agrupados por día, con el saldo neto de cada día. */
+export function TransactionList({ movements, goals, onSelect }: TransactionListProps) {
+  const groups = groupByDate(movements)
   return (
-    <ul className="divide-y divide-slate-100">
-      {transactions.map((t) => (
-        <li key={t.id} className="flex items-center justify-between py-3">
-          <div>
-            <p className="font-medium">{t.description}</p>
-            <p className="text-xs text-slate-500">
-              {t.category} · {formatDate(t.date)}
-            </p>
-          </div>
-          <span
-            className={cn(
-              'font-semibold tabular-nums',
-              t.type === 'income' ? 'text-income' : 'text-expense',
-            )}
-          >
-            {t.type === 'income' ? '+' : '−'}
-            {formatCurrency(t.amount)}
-          </span>
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-6">
+      {groups.map((group) => {
+        const net = sumBy(group.items, (m) =>
+          m.kind === 'transaction'
+            ? m.item.type === 'income'
+              ? m.item.amount
+              : -m.item.amount
+            : 0,
+        )
+        return (
+          <section key={group.date} aria-label={formatDayHeading(group.date)}>
+            <div className="mb-2 flex items-baseline justify-between px-4">
+              <h3 className="text-[13px] font-semibold text-label-2 uppercase">
+                {formatDayHeading(group.date)}
+              </h3>
+              {net !== 0 && <Money cents={net} sign className="text-[13px] text-label-2" />}
+            </div>
+            <ListGroup>
+              {group.items.map((movement) => (
+                <MovementRow
+                  key={movement.item.id}
+                  movement={movement}
+                  goals={goals}
+                  onSelect={onSelect}
+                />
+              ))}
+            </ListGroup>
+          </section>
+        )
+      })}
+    </div>
   )
 }

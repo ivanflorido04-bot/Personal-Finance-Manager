@@ -1,32 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useMemo } from 'react'
 
-import { getTransactions } from '@/services/transactions'
+import { getMovements } from '@/lib/finance'
+import { useFinanceStore } from '@/store'
 
-import { type Transaction } from '../types'
+/** Movimientos (ingresos, gastos y aportaciones) ordenados del más reciente al más antiguo. */
+export function useMovements() {
+  const transactions = useFinanceStore((s) => s.transactions)
+  const contributions = useFinanceStore((s) => s.contributions)
+  return useMemo(() => getMovements({ transactions, contributions }), [transactions, contributions])
+}
 
-export function useTransactions() {
-  const [transactions, setTransactions] = useState<Transaction[]>([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState<Error | null>(null)
-
-  useEffect(() => {
-    let ignore = false
-
-    getTransactions()
-      .then((data) => {
-        if (!ignore) setTransactions(data)
-      })
-      .catch((err: unknown) => {
-        if (!ignore) setError(err instanceof Error ? err : new Error(String(err)))
-      })
-      .finally(() => {
-        if (!ignore) setIsLoading(false)
-      })
-
-    return () => {
-      ignore = true
-    }
-  }, [])
-
-  return { transactions, isLoading, error }
+export function useGoalsById() {
+  const goals = useFinanceStore((s) => s.goals)
+  return useMemo(() => new Map(goals.map((g) => [g.id, g])), [goals])
 }

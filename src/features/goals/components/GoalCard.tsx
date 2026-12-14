@@ -1,0 +1,82 @@
+import { Check } from 'lucide-react'
+import { Link } from 'react-router'
+
+import { IconTile, Money, ProgressRing } from '@/components/ui'
+import { cn } from '@/lib/cn'
+import { formatShortDate } from '@/lib/dates'
+import { getGoalProgress } from '@/lib/finance'
+import { formatMoney, type Cents } from '@/lib/money'
+import { type Goal } from '@/types/models'
+
+import { getGoalIcon } from '../appearance'
+import { GoalIcon } from './GoalIcon'
+
+interface GoalCardProps {
+  goal: Goal
+  saved: Cents
+  className?: string
+}
+
+export function GoalCard({ goal, saved, className }: GoalCardProps) {
+  const progress = getGoalProgress(goal, saved)
+
+  let detail: string
+  if (progress.completed) detail = '¡Objetivo conseguido!'
+  else if (goal.target === null) detail = 'Hucha sin meta'
+  else if (progress.monthlyNeeded !== null && goal.deadline)
+    detail = `${formatMoney(progress.monthlyNeeded)}/mes hasta ${formatShortDate(goal.deadline)}`
+  else detail = `Faltan ${formatMoney(progress.remaining)}`
+
+  return (
+    <Link
+      to={`/objetivos/${goal.id}`}
+      className={cn(
+        'group flex items-center gap-4 rounded-[22px] bg-surface p-4 shadow-card transition-transform duration-200 ease-ios active:scale-[0.98]',
+        className,
+      )}
+    >
+      {progress.ratio === null ? (
+        <IconTile icon={getGoalIcon(goal.icon)} color={goal.color} size="lg" />
+      ) : (
+        <ProgressRing
+          value={progress.ratio}
+          color={goal.color}
+          size={56}
+          stroke={6}
+          label={`Progreso de ${goal.name}`}
+        >
+          {progress.completed ? (
+            <Check className="size-6" style={{ color: `var(--${goal.color})` }} strokeWidth={2.5} />
+          ) : (
+            <GoalIcon
+              name={goal.icon}
+              className="size-5"
+              style={{ color: `var(--${goal.color})` }}
+              strokeWidth={2}
+            />
+          )}
+        </ProgressRing>
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[16px] font-semibold">{goal.name}</p>
+        <p className="mt-0.5 text-[15px]">
+          <Money cents={saved} className="font-semibold" />
+          {goal.target !== null && (
+            <span className="text-label-2">
+              {' '}
+              de <Money cents={goal.target} />
+            </span>
+          )}
+        </p>
+        <p
+          className={cn(
+            'mt-0.5 truncate text-[13px]',
+            progress.completed ? 'text-green' : 'text-label-2',
+          )}
+        >
+          {detail}
+        </p>
+      </div>
+    </Link>
+  )
+}

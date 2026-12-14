@@ -1,11 +1,8 @@
-import { formatCurrency } from '@/lib/format'
+import { formatPercent } from '@/lib/format'
 
-describe('formatCurrency', () => {
-  it('formatea en euros con formato español por defecto', () => {
-    expect(formatCurrency(1234.5)).toMatch(/1\.?234,50\s€/)
-  })
-
-  it('admite otra divisa y locale', () => {
-    expect(formatCurrency(10, 'USD', 'en-US')).toBe('$10.00')
+describe('formatPercent', () => {
+  it('formatea en español', () => {
+    expect(formatPercent(0.256)).toMatch(/26\s%/)
+    expect(formatPercent(0.256, 1)).toMatch(/25,6\s%/)
   })
 })

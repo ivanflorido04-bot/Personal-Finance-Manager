@@ -1,24 +1,195 @@
+@import '@fontsource-variable/inter';
 @import 'tailwindcss';
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 /*
- * Tokens de diseño. Cada variable genera utilidades de Tailwind:
- * --color-brand-600 → bg-brand-600, text-brand-600, etc.
+ * Tokens de color inspirados en los colores de sistema de iOS.
+ * Cambian en modo oscuro; los componentes solo usan las utilidades
+ * generadas (bg-surface, text-label-2, text-accent…).
  */
-@theme {
-  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+:root {
+  color-scheme: light;
 
-  --color-brand-50: oklch(0.97 0.02 165);
-  --color-brand-100: oklch(0.93 0.05 165);
-  --color-brand-500: oklch(0.66 0.15 165);
-  --color-brand-600: oklch(0.57 0.14 165);
-  --color-brand-700: oklch(0.49 0.12 165);
+  --bg: #f2f2f7;
+  --surface: #ffffff;
+  --surface-2: #f7f7fa;
+  --elevated: #ffffff;
+  --fill: rgb(120 120 128 / 0.12);
+  --fill-2: rgb(120 120 128 / 0.08);
+  --separator: rgb(60 60 67 / 0.13);
+  --label: #0b0b0f;
+  --label-2: rgb(60 60 67 / 0.64);
+  --label-3: rgb(60 60 67 / 0.34);
+  --bar: rgb(249 249 252 / 0.78);
 
-  --color-income: oklch(0.6 0.15 150);
-  --color-expense: oklch(0.58 0.2 25);
+  --accent: #007aff;
+  --green: #248a3d;
+  --red: #e5322a;
+  --orange: #f57c00;
+  --yellow: #d4a000;
+  --teal: #0098b3;
+  --mint: #00a89c;
+  --indigo: #5856d6;
+  --purple: #a245cf;
+  --pink: #e8366a;
+  --brown: #9a7552;
+  --gray: #8e8e93;
+
+  --chart-income: #167a3e;
+  --chart-expense: #ff8577;
+  --chart-line: #007aff;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -12px rgb(0 0 0 / 0.1);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --bg: #000000;
+  --surface: #1c1c1e;
+  --surface-2: #232326;
+  --elevated: #2c2c2e;
+  --fill: rgb(118 118 128 / 0.24);
+  --fill-2: rgb(118 118 128 / 0.16);
+  --separator: rgb(84 84 88 / 0.55);
+  --label: #ffffff;
+  --label-2: rgb(235 235 245 / 0.62);
+  --label-3: rgb(235 235 245 / 0.3);
+  --bar: rgb(22 22 24 / 0.78);
+
+  --accent: #0a84ff;
+  --green: #30d158;
+  --red: #ff453a;
+  --orange: #ff9f0a;
+  --yellow: #ffd60a;
+  --teal: #40c8e0;
+  --mint: #63e6e2;
+  --indigo: #5e5ce6;
+  --purple: #bf5af2;
+  --pink: #ff375f;
+  --brown: #ac8e68;
+  --gray: #98989d;
+
+  --chart-income: #2fb860;
+  --chart-expense: #d0453b;
+  --chart-line: #0a84ff;
+
+  --shadow-card: none;
+}
+
+@theme inline {
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'Inter Variable', 'Segoe UI Variable', system-ui, sans-serif;
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-elevated: var(--elevated);
+  --color-fill: var(--fill);
+  --color-fill-2: var(--fill-2);
+  --color-separator: var(--separator);
+  --color-label: var(--label);
+  --color-label-2: var(--label-2);
+  --color-label-3: var(--label-3);
+  --color-bar: var(--bar);
+
+  --color-accent: var(--accent);
+  --color-green: var(--green);
+  --color-red: var(--red);
+  --color-orange: var(--orange);
+  --color-yellow: var(--yellow);
+  --color-teal: var(--teal);
+  --color-mint: var(--mint);
+  --color-indigo: var(--indigo);
+  --color-purple: var(--purple);
+  --color-pink: var(--pink);
+  --color-brown: var(--brown);
+  --color-gray: var(--gray);
+
+  --color-income: var(--green);
+  --color-expense: var(--red);
+
+  --shadow-card: var(--shadow-card);
+
+  --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @layer base {
   html {
-    @apply bg-slate-50 text-slate-900 antialiased;
+    background-color: var(--bg);
+    color: var(--label);
+    font-feature-settings: 'cv11', 'ss01';
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    min-height: 100dvh;
+    font-size: 15px;
+    line-height: 1.4;
+    letter-spacing: -0.01em;
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--accent) 25%, transparent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  input[type='date']::-webkit-calendar-picker-indicator {
+    opacity: 0.5;
+  }
+
+  .dark input[type='date']::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* Fondo y color de un "tinte" (--tint) para iconos de categoría, chips, etc. */
+@utility tinted {
+  color: var(--tint);
+  background-color: color-mix(in oklab, var(--tint) 15%, transparent);
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes ring-in {
+  from {
+    stroke-dashoffset: var(--ring-from);
+  }
+}
+
+@keyframes bar-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
   }
 }

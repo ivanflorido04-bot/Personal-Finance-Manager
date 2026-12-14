@@ -1,0 +1,78 @@
+import { z } from 'zod'
+
+import { type FinanceData } from '@/types/models'
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+const cents = z.number().int()
+const color = z.enum([
+  'accent',
+  'green',
+  'red',
+  'orange',
+  'yellow',
+  'teal',
+  'mint',
+  'indigo',
+  'purple',
+  'pink',
+  'brown',
+  'gray',
+])
+
+/** Valida una copia de seguridad antes de importarla. */
+export const financeDataSchema = z.object({
+  profile: z.object({ name: z.string(), createdAt: z.string() }).nullable(),
+  transactions: z.array(
+    z.object({
+      id: z.string(),
+      type: z.enum(['income', 'expense']),
+      amount: cents.nonnegative(),
+      categoryId: z.string(),
+      note: z.string(),
+      date: isoDate,
+      createdAt: z.string(),
+    }),
+  ),
+  goals: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      icon: z.string(),
+      color,
+      target: cents.positive().nullable(),
+      deadline: isoDate.nullable(),
+      createdAt: z.string(),
+    }),
+  ),
+  contributions: z.array(
+    z.object({
+      id: z.string(),
+      goalId: z.string(),
+      amount: cents,
+      date: isoDate,
+      createdAt: z.string(),
+    }),
+  ),
+  planned: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      amount: cents.nonnegative(),
+      categoryId: z.string(),
+      priority: z.enum(['need', 'want']),
+      date: isoDate.nullable(),
+      goalId: z.string().nullable(),
+      status: z.enum(['pending', 'done']),
+      doneAt: isoDate.nullable(),
+      createdAt: z.string(),
+    }),
+  ),
+  settings: z.object({ theme: z.enum(['system', 'light', 'dark']) }),
+}) satisfies z.ZodType<FinanceData>
+
+export const backupSchema = z.object({
+  app: z.literal('personal-finance-manager'),
+  version: z.number().int(),
+  exportedAt: z.string(),
+  data: financeDataSchema,
+})

@@ -41,6 +41,11 @@ export default defineConfig([
     },
   },
   {
+    // Las rutas no son componentes: no aplica la regla de Fast Refresh.
+    files: ['src/app/routes.tsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
+  {
     files: ['**/*.test.{ts,tsx}', 'src/test/**'],
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
   },
