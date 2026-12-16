@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react'
+import { Check, ChevronRight } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { IconTile, Money, ProgressRing } from '@/components/ui'
@@ -31,7 +31,7 @@ export function GoalCard({ goal, saved, className }: GoalCardProps) {
     <Link
       to={`/objetivos/${goal.id}`}
       className={cn(
-        'group flex items-center gap-4 rounded-[22px] bg-surface p-4 shadow-card transition-transform duration-200 ease-ios active:scale-[0.98]',
+        'group flex lift items-center gap-4 rounded-[24px] bg-surface p-4 pr-5 shadow-card',
         className,
       )}
     >
@@ -58,8 +58,8 @@ export function GoalCard({ goal, saved, className }: GoalCardProps) {
         </ProgressRing>
       )}
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[16px] font-semibold">{goal.name}</p>
-        <p className="mt-0.5 text-[15px]">
+        <p className="truncate text-[15px] font-semibold tracking-[-0.015em]">{goal.name}</p>
+        <p className="mt-1 text-[14px]">
           <Money cents={saved} className="font-semibold" />
           {goal.target !== null && (
             <span className="text-label-2">
@@ -70,13 +70,17 @@ export function GoalCard({ goal, saved, className }: GoalCardProps) {
         </p>
         <p
           className={cn(
-            'mt-0.5 truncate text-[13px]',
+            'mt-1 truncate text-footnote',
             progress.completed ? 'text-green' : 'text-label-2',
           )}
         >
           {detail}
         </p>
       </div>
+      <ChevronRight
+        className="size-4 shrink-0 text-label-3 transition-transform duration-200 ease-ios group-hover:translate-x-0.5"
+        strokeWidth={2.5}
+      />
     </Link>
   )
 }

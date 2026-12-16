@@ -23,3 +23,9 @@ export const mainNav: NavItem[] = [
 ]
 
 export const settingsNav: NavItem = { to: '/ajustes', label: 'Ajustes', icon: Settings }
+
+/** Indica si una entrada del menú corresponde a la ruta actual (incluye subrutas). */
+export function isActivePath(to: string, pathname: string) {
+  if (to === '/') return pathname === '/'
+  return pathname === to || pathname.startsWith(`${to}/`)
+}

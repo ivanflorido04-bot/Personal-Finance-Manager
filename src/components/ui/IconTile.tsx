@@ -5,9 +5,9 @@ import { tintStyle } from '@/lib/tint'
 import { type ColorKey } from '@/types/models'
 
 const sizes = {
-  sm: 'size-8 rounded-[9px] [&_svg]:size-4',
-  md: 'size-10 rounded-[12px] [&_svg]:size-5',
-  lg: 'size-14 rounded-[16px] [&_svg]:size-7',
+  sm: 'size-8 rounded-[10px] [&_svg]:size-4',
+  md: 'size-10 rounded-[13px] [&_svg]:size-[19px]',
+  lg: 'size-14 rounded-[18px] [&_svg]:size-7',
 } as const
 
 interface IconTileProps {
@@ -32,12 +32,14 @@ export function IconTile({
       style={tintStyle(color)}
       className={cn(
         'inline-flex shrink-0 items-center justify-center',
-        solid ? 'bg-(--tint) text-white' : 'tinted',
+        solid
+          ? 'bg-(--tint) bg-linear-to-b from-white/18 to-transparent text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.2)]'
+          : 'tinted',
         sizes[size],
         className,
       )}
     >
-      <Icon strokeWidth={2} />
+      <Icon strokeWidth={1.9} />
     </span>
   )
 }

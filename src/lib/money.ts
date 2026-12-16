@@ -75,6 +75,34 @@ export function parseMoney(input: string): Cents | null {
   return Number.isSafeInteger(cents) ? cents : null
 }
 
+/** Longitud máxima de lo que se puede escribir en un campo de importe. */
+const MAX_AMOUNT_INPUT_LENGTH = 16
+
+/**
+ * Limpia lo que se escribe en un campo de importe sin interpretarlo:
+ * deja solo cifras, puntos y comas, una sola coma decimal y como mucho
+ * dos decimales tras ella. Admite valores a medio escribir ("12,", ",5").
+ * El resultado lo sigue interpretando `parseMoney`.
+ */
+export function sanitizeAmountInput(input: string) {
+  let result = ''
+  let commaIndex = -1
+  for (const char of input) {
+    if (char >= '0' && char <= '9') {
+      if (commaIndex !== -1 && result.length - commaIndex > 2) continue
+      result += char
+    } else if (char === ',') {
+      if (commaIndex !== -1) continue
+      commaIndex = result.length
+      result += char
+    } else if (char === '.') {
+      // Tras la coma decimal ya no caben separadores de miles.
+      if (commaIndex === -1) result += char
+    }
+  }
+  return result.slice(0, MAX_AMOUNT_INPUT_LENGTH)
+}
+
 /** Para rellenar un campo de texto con un importe existente. */
 export function centsToInput(cents: Cents) {
   const euros = Math.floor(cents / 100)

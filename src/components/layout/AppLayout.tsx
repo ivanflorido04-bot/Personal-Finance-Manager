@@ -2,6 +2,8 @@ import { motion, useReducedMotion } from 'motion/react'
 import { useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router'
 
+import { durations, easeOutSoft } from '@/lib/motion'
+
 import { Sidebar } from './Sidebar'
 import { TabBar } from './TabBar'
 
@@ -19,10 +21,10 @@ export function AppLayout() {
       <main className="min-w-0 flex-1">
         <motion.div
           key={pathname}
-          initial={reduceMotion ? false : { opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: [0.32, 0.72, 0, 1] }}
-          className="mx-auto w-full max-w-[1040px] px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-32 md:px-10 md:pt-12 md:pb-16"
+          initial={reduceMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: durations.base, ease: easeOutSoft }}
+          className="mx-auto w-full max-w-[1080px] px-5 pt-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] pb-36 min-[1180px]:pt-14 md:px-10 md:pt-[4.75rem] md:pb-20"
         >
           <Outlet />
         </motion.div>

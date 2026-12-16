@@ -2,8 +2,9 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 
-import { AmountInput, Button, Field, Input, Money, Sheet } from '@/components/ui'
+import { AmountInput, Button, Field, Input, Money, Sheet, toast } from '@/components/ui'
 import { today } from '@/lib/dates'
+import { formatMoney } from '@/lib/money'
 import { amountSchema, dateSchema } from '@/lib/validation'
 import { useBalances, useFinanceStore, useSavedByGoal } from '@/store'
 
@@ -107,6 +108,11 @@ function ContributionForm({
             values.goalId,
             mode === 'deposit' ? values.amount : -values.amount,
             values.date,
+          )
+          toast(
+            mode === 'deposit'
+              ? `${formatMoney(values.amount)} apartados`
+              : `${formatMoney(values.amount)} retirados`,
           )
           onDone()
         })(e)

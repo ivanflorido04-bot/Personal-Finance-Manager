@@ -16,7 +16,7 @@ interface TransactionListProps {
 export function TransactionList({ movements, goals, onSelect }: TransactionListProps) {
   const groups = groupByDate(movements)
   return (
-    <div className="space-y-6">
+    <div className="animate-[fade-up_420ms_var(--ease-out-soft)] space-y-7">
       {groups.map((group) => {
         const net = sumBy(group.items, (m) =>
           m.kind === 'transaction'
@@ -27,11 +27,11 @@ export function TransactionList({ movements, goals, onSelect }: TransactionListP
         )
         return (
           <section key={group.date} aria-label={formatDayHeading(group.date)}>
-            <div className="mb-2 flex items-baseline justify-between px-4">
-              <h3 className="text-[13px] font-semibold text-label-2 uppercase">
-                {formatDayHeading(group.date)}
-              </h3>
-              {net !== 0 && <Money cents={net} sign className="text-[13px] text-label-2" />}
+            <div className="mb-2 flex items-baseline justify-between px-1">
+              <h3 className="overline">{formatDayHeading(group.date)}</h3>
+              {net !== 0 && (
+                <Money cents={net} sign className="text-footnote font-medium text-label-2" />
+              )}
             </div>
             <ListGroup>
               {group.items.map((movement) => (

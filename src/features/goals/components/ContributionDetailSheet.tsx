@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { Button, ConfirmSheet, ListGroup, ListRow, Money, Sheet } from '@/components/ui'
+import { Button, ConfirmSheet, ListGroup, ListRow, Money, Sheet, toast } from '@/components/ui'
 import { formatDayHeading } from '@/lib/dates'
 import { useFinanceStore } from '@/store'
 import { type Contribution } from '@/types/models'
@@ -64,6 +64,7 @@ export function ContributionDetailSheet({
             confirmLabel="Eliminar"
             onConfirm={() => {
               deleteContribution(contribution.id)
+              toast('Registro eliminado')
               onOpenChange(false)
             }}
           />

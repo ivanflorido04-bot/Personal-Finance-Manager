@@ -12,6 +12,7 @@ import {
   Input,
   SegmentedControl,
   Sheet,
+  toast,
 } from '@/components/ui'
 import { GoalSelect } from '@/features/goals'
 import { CategoryPicker } from '@/features/transactions'
@@ -90,6 +91,7 @@ function PlannedForm({
         void handleSubmit((values) => {
           if (purchase) updatePlanned(purchase.id, values)
           else addPlanned(values)
+          toast(purchase ? 'Cambios guardados' : 'Compra planificada')
           onDone()
         })(e)
       }
@@ -192,6 +194,7 @@ function PlannedForm({
           confirmLabel="Eliminar"
           onConfirm={() => {
             deletePlanned(purchase.id)
+            toast('Compra eliminada')
             onDone()
           }}
         />

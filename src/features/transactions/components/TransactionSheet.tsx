@@ -12,6 +12,7 @@ import {
   Input,
   SegmentedControl,
   Sheet,
+  toast,
 } from '@/components/ui'
 import { today } from '@/lib/dates'
 import { centsToInput } from '@/lib/money'
@@ -103,6 +104,13 @@ function TransactionForm({
   const onSubmit = (values: FormOutput) => {
     if (transaction) updateTransaction(transaction.id, values)
     else addTransaction(values)
+    toast(
+      transaction
+        ? 'Cambios guardados'
+        : values.type === 'income'
+          ? 'Ingreso añadido'
+          : 'Gasto añadido',
+    )
     onDone()
   }
 
@@ -190,6 +198,7 @@ function TransactionForm({
           confirmLabel="Eliminar"
           onConfirm={() => {
             deleteTransaction(transaction.id)
+            toast('Movimiento eliminado')
             onDone()
           }}
         />

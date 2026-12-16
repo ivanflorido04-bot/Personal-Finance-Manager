@@ -3,7 +3,17 @@ import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { PageHeader } from '@/components/layout'
-import { Button, Card, EmptyState, ListGroup, Money, SectionHeader, Sheet } from '@/components/ui'
+import {
+  Button,
+  Card,
+  EmptyState,
+  ListGroup,
+  SectionHeader,
+  Sheet,
+  Stagger,
+  StaggerItem,
+  StatTile,
+} from '@/components/ui'
 import {
   CompletePlannedSheet,
   PlannedRow,
@@ -68,82 +78,74 @@ export function PlannedPage() {
   )
 
   return (
-    <>
-      <PageHeader
-        title="Planes"
-        actions={
-          <Button
-            size="icon"
-            aria-label="Planificar compra"
-            onClick={() => {
-              openEditor(null)
-            }}
-          >
-            <Plus strokeWidth={2.5} />
-          </Button>
-        }
-      />
+    <Stagger>
+      <StaggerItem>
+        <PageHeader
+          title="Planes"
+          actions={
+            <Button
+              size="icon"
+              aria-label="Planificar compra"
+              onClick={() => {
+                openEditor(null)
+              }}
+            >
+              <Plus strokeWidth={2.5} />
+            </Button>
+          }
+        />
+      </StaggerItem>
 
       {planned.length === 0 ? (
-        <Card>
-          <EmptyState
-            icon={CalendarClock}
-            color="orange"
-            title="Piensa antes de comprar"
-            description="Apunta lo que quieres o necesitas comprar. Verás si te lo puedes permitir y cuánto te falta."
-            action={
-              <Button
-                onClick={() => {
-                  openEditor(null)
-                }}
-              >
-                <Plus /> Planificar compra
-              </Button>
-            }
-          />
-        </Card>
+        <StaggerItem>
+          <Card>
+            <EmptyState
+              icon={CalendarClock}
+              color="orange"
+              title="Piensa antes de comprar"
+              description="Apunta lo que quieres o necesitas comprar. Verás si te lo puedes permitir y cuánto te falta."
+              action={
+                <Button
+                  onClick={() => {
+                    openEditor(null)
+                  }}
+                >
+                  <Plus /> Planificar compra
+                </Button>
+              }
+            />
+          </Card>
+        </StaggerItem>
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-10">
           {pending.length > 0 && (
-            <div className="grid grid-cols-2 gap-3 md:gap-4">
-              <Card className="p-4 md:p-5">
-                <p className="text-[13px] font-medium text-label-2">Pendiente</p>
-                <Money
-                  cents={totalPending}
-                  className="mt-1 block text-[22px] font-semibold md:text-[26px]"
-                />
-                <p className="mt-1 text-[13px] text-label-2">
-                  {pending.length} {pending.length === 1 ? 'compra' : 'compras'}
-                </p>
-              </Card>
-              <Card className="p-4 md:p-5">
-                <p className="text-[13px] font-medium text-label-2">Próximos 30 días</p>
-                <Money
-                  cents={reserved}
-                  className="mt-1 block text-[22px] font-semibold md:text-[26px]"
-                />
-                <p className="mt-1 text-[13px] text-label-2">Reservado del disponible</p>
-              </Card>
-            </div>
+            <StaggerItem className="grid grid-cols-2 gap-3 md:gap-4">
+              <StatTile
+                label="Pendiente"
+                cents={totalPending}
+                meta={`${pending.length} ${pending.length === 1 ? 'compra' : 'compras'}`}
+              />
+              <StatTile label="Próximos 30 días" cents={reserved} meta="Reservado del disponible" />
+            </StaggerItem>
           )}
 
           {withDate.length > 0 && (
-            <section>
+            <StaggerItem as="section">
               <SectionHeader title="Con fecha" />
               {renderRows(withDate)}
-            </section>
+            </StaggerItem>
           )}
           {withoutDate.length > 0 && (
-            <section>
+            <StaggerItem as="section">
               <SectionHeader title="Algún día" />
               {renderRows(withoutDate)}
-            </section>
+            </StaggerItem>
           )}
           {done.length > 0 && (
-            <section>
+            <StaggerItem as="section">
               <SectionHeader title="Comprado" />
               {renderRows(done.slice(0, 10))}
-            </section>
+            </StaggerItem>
           )}
         </div>
       )}
@@ -188,6 +190,6 @@ export function PlannedPage() {
           if (!open) setCompleting(null)
         }}
       />
-    </>
+    </Stagger>
   )
 }

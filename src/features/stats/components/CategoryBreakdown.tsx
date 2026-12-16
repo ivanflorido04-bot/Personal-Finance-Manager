@@ -31,17 +31,22 @@ export function CategoryBreakdown({
           onClick={onPrev}
           disabled={!canPrev}
           aria-label="Mes anterior"
-          className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-fill text-label-2 transition hover:text-label disabled:opacity-30"
+          className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-fill-2 text-label-2 transition-[color,background-color,transform] duration-200 hover:bg-fill hover:text-label active:scale-90 disabled:pointer-events-none disabled:opacity-30"
         >
           <ChevronLeft className="size-4" strokeWidth={2.5} />
         </button>
-        <p className="text-[15px] font-semibold">{formatMonth(month)}</p>
+        <p
+          key={month}
+          className="animate-[fade-up_300ms_var(--ease-out-soft)] text-[15px] font-semibold"
+        >
+          {formatMonth(month)}
+        </p>
         <button
           type="button"
           onClick={onNext}
           disabled={!canNext}
           aria-label="Mes siguiente"
-          className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-fill text-label-2 transition hover:text-label disabled:opacity-30"
+          className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-fill-2 text-label-2 transition-[color,background-color,transform] duration-200 hover:bg-fill hover:text-label active:scale-90 disabled:pointer-events-none disabled:opacity-30"
         >
           <ChevronRight className="size-4" strokeWidth={2.5} />
         </button>
@@ -56,7 +61,7 @@ export function CategoryBreakdown({
           description="Cuando registres gastos verás aquí en qué se te va el dinero."
         />
       ) : (
-        <ul className="space-y-4">
+        <ul key={month} className="space-y-4">
           {totals.map(({ categoryId, amount, share }) => {
             const category = getCategory(categoryId)
             return (

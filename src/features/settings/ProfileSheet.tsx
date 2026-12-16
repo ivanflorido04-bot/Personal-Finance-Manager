@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
-import { Button, Field, Input, Sheet } from '@/components/ui'
+import { Button, Field, Input, Sheet, toast } from '@/components/ui'
 import { useFinanceStore } from '@/store'
 
 const schema = z.object({
@@ -45,6 +45,7 @@ function ProfileForm({ onDone }: { onDone: () => void }) {
       onSubmit={(e) =>
         void handleSubmit((values) => {
           updateProfile(values)
+          toast('Nombre actualizado')
           onDone()
         })(e)
       }

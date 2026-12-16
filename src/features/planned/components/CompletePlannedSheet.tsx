@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 
-import { AmountInput, Button, Field, Input, Sheet } from '@/components/ui'
+import { AmountInput, Button, Field, Input, Sheet, toast } from '@/components/ui'
 import { today } from '@/lib/dates'
 import { parseMoney, centsToInput, formatMoney } from '@/lib/money'
 import { amountSchema, dateSchema } from '@/lib/validation'
@@ -61,6 +61,7 @@ function CompleteForm({ purchase, onDone }: { purchase: PlannedPurchase; onDone:
       onSubmit={(e) =>
         void handleSubmit((values) => {
           completePlanned(purchase.id, values)
+          toast('Compra registrada en movimientos')
           onDone()
         })(e)
       }
@@ -72,7 +73,7 @@ function CompleteForm({ purchase, onDone }: { purchase: PlannedPurchase; onDone:
         {(props) => <Input type="date" {...props} {...register('date')} />}
       </Field>
       {goal && fromGoal > 0 && (
-        <p className="rounded-2xl bg-accent/10 px-4 py-3 text-[14px] text-label">
+        <p className="rounded-[16px] bg-accent/8 px-4 py-3 text-[14px] text-pretty text-label shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--accent)_18%,transparent)]">
           Se usarán <strong>{formatMoney(fromGoal)}</strong> de «{goal.name}»
           {price > fromGoal && <> y {formatMoney(price - fromGoal)} de tu disponible</>}.
         </p>

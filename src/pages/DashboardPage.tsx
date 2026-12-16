@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
 import { PageHeader } from '@/components/layout'
-import { Button, EmptyState, ListGroup, SectionHeader } from '@/components/ui'
+import { Button, EmptyState, ListGroup, SectionHeader, Stagger, StaggerItem } from '@/components/ui'
 import { BalanceCard, SummaryTiles } from '@/features/dashboard'
 import { ContributionSheet, GoalCard } from '@/features/goals'
 import { PlannedRow, usePendingPlanned } from '@/features/planned'
@@ -44,49 +44,55 @@ export function DashboardPage() {
   const date = format(new Date(), "EEEE, d 'de' MMMM", { locale: es })
 
   return (
-    <>
-      <PageHeader
-        eyebrow={date}
-        title={name ? `${greeting()}, ${name}` : greeting()}
-        actions={
-          <>
-            <Link
-              to="/ajustes"
-              aria-label="Ajustes"
-              className="flex size-9 items-center justify-center rounded-full bg-fill text-label-2 transition-colors hover:text-label md:hidden"
-            >
-              <Settings className="size-[18px]" />
-            </Link>
-            <Button
-              size="icon"
-              aria-label="Nuevo movimiento"
-              onClick={() => {
-                openNew()
-              }}
-            >
-              <Plus strokeWidth={2.5} />
-            </Button>
-          </>
-        }
-      />
+    <Stagger>
+      <StaggerItem>
+        <PageHeader
+          eyebrow={date}
+          title={name ? `${greeting()}, ${name}` : greeting()}
+          actions={
+            <>
+              <Link
+                to="/ajustes"
+                aria-label="Ajustes"
+                className="flex size-9 items-center justify-center rounded-full bg-surface text-label-2 shadow-card transition-[color,transform] duration-200 hover:text-label active:scale-95 md:hidden"
+              >
+                <Settings className="size-[18px]" strokeWidth={1.9} />
+              </Link>
+              <Button
+                size="icon"
+                aria-label="Nuevo movimiento"
+                onClick={() => {
+                  openNew()
+                }}
+              >
+                <Plus strokeWidth={2.5} />
+              </Button>
+            </>
+          }
+        />
+      </StaggerItem>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="space-y-4">
-          <BalanceCard
-            onIncome={() => {
-              openNew('income')
-            }}
-            onExpense={() => {
-              openNew('expense')
-            }}
-            onSave={() => {
-              if (goals.length === 0) void navigate('/objetivos?nuevo=1')
-              else setSaving(true)
-            }}
-          />
-          <SummaryTiles />
+          <StaggerItem>
+            <BalanceCard
+              onIncome={() => {
+                openNew('income')
+              }}
+              onExpense={() => {
+                openNew('expense')
+              }}
+              onSave={() => {
+                if (goals.length === 0) void navigate('/objetivos?nuevo=1')
+                else setSaving(true)
+              }}
+            />
+          </StaggerItem>
+          <StaggerItem>
+            <SummaryTiles />
+          </StaggerItem>
 
-          <section className="pt-4">
+          <StaggerItem as="section" className="pt-6">
             <SectionHeader
               title="Últimos movimientos"
               action={movements.length > 0 ? { label: 'Ver todo', to: '/movimientos' } : undefined}
@@ -113,11 +119,11 @@ export function DashboardPage() {
                 ))}
               </ListGroup>
             )}
-          </section>
+          </StaggerItem>
         </div>
 
-        <div className="space-y-8">
-          <section>
+        <div className="space-y-10">
+          <StaggerItem as="section">
             <SectionHeader
               title="Objetivos"
               action={goals.length > 0 ? { label: 'Ver todos', to: '/objetivos' } : undefined}
@@ -148,9 +154,9 @@ export function DashboardPage() {
                 ))}
               </div>
             )}
-          </section>
+          </StaggerItem>
 
-          <section>
+          <StaggerItem as="section">
             <SectionHeader
               title="Próximas compras"
               action={pending.length > 0 ? { label: 'Ver todas', to: '/planes' } : undefined}
@@ -187,12 +193,12 @@ export function DashboardPage() {
                 ))}
               </ListGroup>
             )}
-          </section>
+          </StaggerItem>
         </div>
       </div>
 
       {sheets}
       <ContributionSheet open={saving} onOpenChange={setSaving} mode="deposit" />
-    </>
+    </Stagger>
   )
 }

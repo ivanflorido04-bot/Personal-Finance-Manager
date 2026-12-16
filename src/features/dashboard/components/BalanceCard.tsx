@@ -1,10 +1,13 @@
-import { ArrowDownLeft, ArrowUpRight, PiggyBank } from 'lucide-react'
-import { type ReactNode } from 'react'
+import { ArrowDownLeft, ArrowUpRight, PiggyBank, TrendingDown, TrendingUp } from 'lucide-react'
+import { type ReactNode, useMemo } from 'react'
 
-import { Card, HeroMoney, Money } from '@/components/ui'
+import { Card, HeroMoney, Money, Sparkline } from '@/components/ui'
+import { cn } from '@/lib/cn'
+import { formatMonth, lastMonthKeys, monthKey } from '@/lib/dates'
+import { getMonthlySeries } from '@/lib/finance'
 import { tintStyle } from '@/lib/tint'
 import { type ColorKey } from '@/types/models'
-import { useBalances, useFreeToSpend } from '@/store'
+import { useBalances, useFinanceStore, useFreeToSpend } from '@/store'
 
 interface BalanceCardProps {
   onIncome: () => void
@@ -28,50 +31,101 @@ function QuickAction({
       type="button"
       onClick={onClick}
       style={tintStyle(color)}
-      className="flex flex-1 cursor-pointer flex-col items-center gap-1.5 rounded-2xl bg-fill-2 py-3 text-[13px] font-semibold transition-all duration-200 ease-ios hover:bg-fill active:scale-95"
+      className="group flex h-12 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-[15px] bg-fill-2 text-[14px] font-semibold shadow-[inset_0_0_0_1px_var(--separator)] transition-[background-color,transform] duration-200 ease-ios hover:bg-fill active:scale-[0.96] active:duration-100"
     >
-      <span className="flex size-9 items-center justify-center rounded-full tinted [&_svg]:size-5">
+      <span className="flex size-6 shrink-0 items-center justify-center rounded-full tinted transition-transform duration-300 ease-ios group-hover:scale-110 [&_svg]:size-3.5">
         {icon}
       </span>
-      {label}
+      <span className="truncate">{label}</span>
     </button>
   )
+}
+
+/** Evolución del dinero total en los últimos meses (desde el primer movimiento). */
+function useTrend() {
+  const transactions = useFinanceStore((s) => s.transactions)
+  return useMemo(() => {
+    const first = transactions.reduce<string | null>(
+      (min, t) => (min === null || t.date < min ? t.date : min),
+      null,
+    )
+    const keys = lastMonthKeys(6).filter((k) => first === null || k >= monthKey(first))
+    const series = getMonthlySeries(transactions, keys)
+    const start = series[0]
+    const end = series.at(-1)
+    return {
+      values: series.map((p) => p.total),
+      delta: start && end ? end.total - start.total : 0,
+      since: start ? formatMonth(start.key, 'short').toLowerCase() : '',
+    }
+  }, [transactions])
 }
 
 export function BalanceCard({ onIncome, onExpense, onSave }: BalanceCardProps) {
   const { available } = useBalances()
   const { free, reserved, upcomingCount } = useFreeToSpend()
+  const trend = useTrend()
+  const hasTrend = trend.values.length > 1
 
   return (
-    <Card className="p-6">
-      <p className="text-[15px] font-medium text-label-2">Dinero disponible</p>
+    <Card className="relative overflow-hidden p-6 surface-hero md:p-7">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-[14px] font-medium text-label-2">Dinero disponible</p>
+        {hasTrend && trend.delta !== 0 && (
+          <span
+            className={cn(
+              'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold',
+              trend.delta > 0 ? 'bg-green/12 text-green' : 'bg-red/12 text-red',
+            )}
+          >
+            {trend.delta > 0 ? (
+              <TrendingUp className="size-3.5" strokeWidth={2.25} />
+            ) : (
+              <TrendingDown className="size-3.5" strokeWidth={2.25} />
+            )}
+            <Money cents={trend.delta} sign />
+            <span className="font-medium opacity-70">desde {trend.since}</span>
+          </span>
+        )}
+      </div>
+
       <HeroMoney
         cents={available}
-        className="mt-1 text-[48px] leading-none tracking-[-0.03em] md:text-[56px]"
+        className="mt-2 text-[46px] leading-none tracking-[-0.045em] md:text-[60px]"
       />
+
       {upcomingCount > 0 && (
-        <p className="mt-3 text-[14px] text-label-2">
+        <p className="mt-3 text-[14px] text-pretty text-label-2">
           <Money cents={free} className="font-semibold text-label" /> libres tras reservar{' '}
           <Money cents={reserved} /> para{' '}
           {upcomingCount === 1 ? 'una compra próxima' : `${upcomingCount} compras próximas`}
         </p>
       )}
-      <div className="mt-6 flex gap-2.5">
+
+      {hasTrend && (
+        <Sparkline
+          values={trend.values}
+          className="-mx-1 mt-6 h-14 md:h-16"
+          label="Evolución de tu dinero total en los últimos meses"
+        />
+      )}
+
+      <div className={cn('grid grid-cols-3 gap-2', hasTrend ? 'mt-5' : 'mt-7')}>
         <QuickAction
           label="Ingreso"
-          icon={<ArrowDownLeft strokeWidth={2.25} />}
+          icon={<ArrowDownLeft strokeWidth={2.5} />}
           color="green"
           onClick={onIncome}
         />
         <QuickAction
           label="Gasto"
-          icon={<ArrowUpRight strokeWidth={2.25} />}
+          icon={<ArrowUpRight strokeWidth={2.5} />}
           color="red"
           onClick={onExpense}
         />
         <QuickAction
           label="Ahorrar"
-          icon={<PiggyBank strokeWidth={2} />}
+          icon={<PiggyBank strokeWidth={2.25} />}
           color="accent"
           onClick={onSave}
         />

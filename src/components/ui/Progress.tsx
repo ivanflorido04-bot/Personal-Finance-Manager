@@ -41,7 +41,7 @@ export function ProgressRing({
           r={radius}
           fill="none"
           strokeWidth={stroke}
-          style={{ stroke: `color-mix(in oklab, var(--${color}) 18%, transparent)` }}
+          style={{ stroke: `color-mix(in oklab, var(--${color}) 14%, transparent)` }}
         />
         <circle
           cx={size / 2}
@@ -52,7 +52,7 @@ export function ProgressRing({
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={circumference * (1 - clamped)}
-          className="animate-[ring-in_900ms_var(--ease-ios)] transition-[stroke-dashoffset] duration-700 ease-ios"
+          className="animate-[ring-in_1100ms_var(--ease-out-soft)] transition-[stroke-dashoffset] duration-700 ease-ios"
           style={{ stroke: `var(--${color})`, ['--ring-from' as string]: circumference }}
         />
       </svg>
@@ -75,7 +75,7 @@ export function ProgressBar({ value, color, className, label }: ProgressBarProps
   return (
     <div
       className={cn('h-1.5 overflow-hidden rounded-full', className)}
-      style={{ background: `color-mix(in oklab, var(--${color}) 16%, transparent)` }}
+      style={{ background: `color-mix(in oklab, var(--${color}) 13%, transparent)` }}
       role="progressbar"
       aria-valuemin={0}
       aria-valuemax={100}
@@ -83,7 +83,7 @@ export function ProgressBar({ value, color, className, label }: ProgressBarProps
       aria-label={label}
     >
       <div
-        className="h-full origin-left animate-[bar-in_800ms_var(--ease-ios)] rounded-full transition-[width] duration-700 ease-ios"
+        className="h-full origin-left animate-[bar-in_1000ms_var(--ease-out-soft)] rounded-full transition-[width] duration-700 ease-ios"
         style={{ width: `${clamped * 100}%`, background: `var(--${color})` }}
       />
     </div>

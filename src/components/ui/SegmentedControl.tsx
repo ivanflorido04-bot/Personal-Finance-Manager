@@ -1,7 +1,6 @@
-import { motion } from 'motion/react'
-import { useId } from 'react'
-
 import { cn } from '@/lib/cn'
+
+import { ChoiceGroup, ChoiceOption } from './glass'
 
 interface SegmentedControlProps<T extends string> {
   value: T
@@ -11,6 +10,7 @@ interface SegmentedControlProps<T extends string> {
   className?: string
 }
 
+/** Control segmentado (pocas opciones en una fila) con el cristal de `ChoiceGroup`. */
 export function SegmentedControl<T extends string>({
   value,
   onChange,
@@ -18,40 +18,28 @@ export function SegmentedControl<T extends string>({
   label,
   className,
 }: SegmentedControlProps<T>) {
-  const id = useId()
   return (
-    <div
-      role="radiogroup"
-      aria-label={label}
-      className={cn('relative flex rounded-[10px] bg-fill p-0.5', className)}
+    <ChoiceGroup
+      label={label}
+      value={value}
+      onChange={onChange}
+      radius={9}
+      className={cn(
+        'flex rounded-[12px] bg-fill-2 p-[3px] shadow-[inset_0_0_0_1px_var(--separator)]',
+        className,
+      )}
     >
-      {options.map((option) => {
-        const selected = option.value === value
-        return (
-          <button
-            key={option.value}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            onClick={() => {
-              onChange(option.value)
-            }}
-            className={cn(
-              'relative z-10 h-8 flex-1 cursor-pointer rounded-[8px] px-3 text-[13px] font-semibold transition-colors',
-              selected ? 'text-label' : 'text-label-2 hover:text-label',
-            )}
-          >
-            {selected && (
-              <motion.span
-                layoutId={`segment-${id}`}
-                className="absolute inset-0 -z-10 rounded-[8px] bg-surface shadow-[0_1px_3px_rgb(0_0_0/0.12)] dark:bg-[#636366]"
-                transition={{ type: 'spring', bounce: 0.15, duration: 0.4 }}
-              />
-            )}
-            {option.label}
-          </button>
-        )
-      })}
-    </div>
+      {options.map((option) => (
+        <ChoiceOption
+          key={option.value}
+          value={option.value}
+          className={cn(
+            'relative h-8 flex-1 rounded-[9px] px-3 text-[13px] font-semibold text-label-2 transition-[color,transform] duration-200 not-data-glass-dragging:hover:text-label active:scale-[0.97] data-highlighted:text-label',
+          )}
+        >
+          {option.label}
+        </ChoiceOption>
+      ))}
+    </ChoiceGroup>
   )
 }

@@ -1,10 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { PiggyBank, Target, Wallet } from 'lucide-react'
-import { motion, useReducedMotion } from 'motion/react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
-import { AmountInput, Button, Field, IconTile, Input } from '@/components/ui'
+import { BrandMark } from '@/components/layout'
+import { AmountInput, Button, Field, IconTile, Input, Stagger, StaggerItem } from '@/components/ui'
 import { parseMoney } from '@/lib/money'
 import { useFinanceStore } from '@/store'
 
@@ -33,7 +33,6 @@ const highlights = [
 /** Primera pantalla: solo pide el nombre y el dinero que tienes hoy. */
 export function OnboardingScreen() {
   const completeOnboarding = useFinanceStore((s) => s.completeOnboarding)
-  const reduceMotion = useReducedMotion()
   const {
     register,
     handleSubmit,
@@ -44,63 +43,66 @@ export function OnboardingScreen() {
   })
 
   return (
-    <div className="flex min-h-dvh items-center justify-center px-5 py-10">
-      <motion.div
-        initial={reduceMotion ? false : { opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, ease: [0.32, 0.72, 0, 1] }}
-        className="w-full max-w-md"
-      >
-        <span className="mb-6 flex size-16 items-center justify-center rounded-[18px] bg-linear-to-br from-accent to-indigo text-white shadow-lg shadow-accent/25">
-          <Wallet className="size-8" strokeWidth={1.9} />
-        </span>
-        <h1 className="text-[34px] leading-tight font-bold tracking-[-0.025em]">
-          Tu dinero, claro y sencillo
-        </h1>
-        <p className="mt-2 text-[17px] text-label-2">
-          Empieza con lo que tienes hoy. Todo se guarda solo en este dispositivo.
-        </p>
+    <div className="relative flex min-h-dvh items-center justify-center overflow-hidden px-5 py-12">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-[480px] bg-[radial-gradient(60%_60%_at_50%_0%,color-mix(in_oklab,var(--accent)_12%,transparent),transparent)]"
+      />
+      <Stagger className="relative w-full max-w-md">
+        <StaggerItem>
+          <BrandMark className="mb-8 size-14 rounded-[16px] [&_svg]:size-7" />
+          <h1 className="text-[36px] leading-[1.05] font-semibold tracking-[-0.04em] text-balance">
+            Tu dinero, claro y sencillo
+          </h1>
+          <p className="mt-3 text-[17px] text-pretty text-label-2">
+            Empieza con lo que tienes hoy. Todo se guarda solo en este dispositivo.
+          </p>
+        </StaggerItem>
 
-        <ul className="mt-7 space-y-3.5">
-          {highlights.map(({ icon, color, text }) => (
-            <li key={text} className="flex items-center gap-3.5 text-[15px]">
-              <IconTile icon={icon} color={color} size="sm" />
-              {text}
-            </li>
-          ))}
-        </ul>
+        <StaggerItem>
+          <ul className="mt-8 space-y-3">
+            {highlights.map(({ icon, color, text }) => (
+              <li key={text} className="flex items-center gap-3.5 text-[15px]">
+                <IconTile icon={icon} color={color} size="sm" />
+                {text}
+              </li>
+            ))}
+          </ul>
+        </StaggerItem>
 
-        <form
-          noValidate
-          className="mt-9 space-y-5"
-          onSubmit={(e) =>
-            void handleSubmit((values) => {
-              completeOnboarding(values)
-            })(e)
-          }
-        >
-          <Field label="Tu nombre" error={errors.name?.message}>
-            {(props) => (
-              <Input
-                autoComplete="given-name"
-                placeholder="Nombre"
-                {...props}
-                {...register('name')}
-              />
-            )}
-          </Field>
-          <Field
-            label="¿Cuánto dinero tienes ahora?"
-            error={errors.initialBalance?.message}
-            hint="Suma lo que tengas en la cuenta y en efectivo. Puedes dejarlo en 0."
+        <StaggerItem>
+          <form
+            noValidate
+            className="mt-10 space-y-5"
+            onSubmit={(e) =>
+              void handleSubmit((values) => {
+                completeOnboarding(values)
+              })(e)
+            }
           >
-            {(props) => <AmountInput {...props} {...register('initialBalance')} />}
-          </Field>
-          <Button type="submit" size="lg" fullWidth>
-            Empezar
-          </Button>
-        </form>
-      </motion.div>
+            <Field label="Tu nombre" error={errors.name?.message}>
+              {(props) => (
+                <Input
+                  autoComplete="given-name"
+                  placeholder="Nombre"
+                  {...props}
+                  {...register('name')}
+                />
+              )}
+            </Field>
+            <Field
+              label="¿Cuánto dinero tienes ahora?"
+              error={errors.initialBalance?.message}
+              hint="Suma lo que tengas en la cuenta y en efectivo. Puedes dejarlo en 0."
+            >
+              {(props) => <AmountInput {...props} {...register('initialBalance')} />}
+            </Field>
+            <Button type="submit" size="lg" fullWidth>
+              Empezar
+            </Button>
+          </form>
+        </StaggerItem>
+      </Stagger>
     </div>
   )
 }

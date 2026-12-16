@@ -2,14 +2,22 @@ import { Download, Moon, Palette, Trash2, Upload, User } from 'lucide-react'
 import { useRef, useState } from 'react'
 
 import { PageHeader } from '@/components/layout'
-import { ConfirmSheet, IconTile, ListGroup, ListRow, SegmentedControl } from '@/components/ui'
+import {
+  ConfirmSheet,
+  IconTile,
+  ListGroup,
+  ListRow,
+  SegmentedControl,
+  Stagger,
+  StaggerItem,
+} from '@/components/ui'
 import { ProfileSheet } from '@/features/settings'
 import { exportBackup, parseBackup } from '@/services/backup'
 import { selectData, useFinanceStore } from '@/store'
 import { type FinanceData, type ThemePreference } from '@/types/models'
 
 function GroupTitle({ children }: { children: string }) {
-  return <h2 className="mb-1.5 px-4 text-[13px] font-medium text-label-2 uppercase">{children}</h2>
+  return <h2 className="mb-2 px-1 overline">{children}</h2>
 }
 
 export function SettingsPage() {
@@ -34,11 +42,13 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl">
-      <PageHeader title="Ajustes" />
+    <Stagger className="mx-auto max-w-2xl">
+      <StaggerItem>
+        <PageHeader title="Ajustes" />
+      </StaggerItem>
 
-      <div className="space-y-8">
-        <section>
+      <div className="space-y-9">
+        <StaggerItem as="section">
           <GroupTitle>Perfil</GroupTitle>
           <ListGroup>
             <ListRow
@@ -51,9 +61,9 @@ export function SettingsPage() {
               }}
             />
           </ListGroup>
-        </section>
+        </StaggerItem>
 
-        <section>
+        <StaggerItem as="section">
           <GroupTitle>Apariencia</GroupTitle>
           <ListGroup>
             <ListRow
@@ -76,9 +86,9 @@ export function SettingsPage() {
               }
             />
           </ListGroup>
-        </section>
+        </StaggerItem>
 
-        <section>
+        <StaggerItem as="section">
           <GroupTitle>Tus datos</GroupTitle>
           <ListGroup>
             <ListRow
@@ -117,16 +127,16 @@ export function SettingsPage() {
           {message && (
             <p
               role="status"
-              className={`mt-2 px-4 text-[13px] ${message.tone === 'error' ? 'text-red' : 'text-green'}`}
+              className={`mt-2.5 animate-[fade-up_240ms_var(--ease-ios)] px-1 text-footnote ${message.tone === 'error' ? 'text-red' : 'text-green'}`}
             >
               {message.text}
             </p>
           )}
-          <p className="mt-2 px-4 text-[13px] text-label-2">
+          <p className="mt-2.5 px-1 text-footnote text-pretty text-label-2">
             Tus datos se guardan solo en este navegador. Exporta una copia de vez en cuando para no
             perderlos o para pasarlos a otro dispositivo.
           </p>
-        </section>
+        </StaggerItem>
       </div>
 
       <ProfileSheet open={editingName} onOpenChange={setEditingName} />
@@ -151,6 +161,6 @@ export function SettingsPage() {
           setMessage({ tone: 'ok', text: 'Copia importada correctamente.' })
         }}
       />
-    </div>
+    </Stagger>
   )
 }

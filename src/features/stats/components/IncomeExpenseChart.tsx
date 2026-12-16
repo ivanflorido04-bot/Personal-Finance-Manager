@@ -6,16 +6,16 @@ import { formatMoneyCompact } from '@/lib/money'
 
 import { ChartTooltip } from './ChartTooltip'
 
-const axis = { fontSize: 12, fill: 'var(--label-2)' }
+const axis = { fontSize: 11, fill: 'var(--label-3)', fontWeight: 500 }
 
 export function IncomeExpenseLegend() {
   return (
-    <div className="flex items-center gap-4 text-[13px] text-label-2">
+    <div className="flex items-center gap-4 text-footnote font-medium text-label-2">
       <span className="flex items-center gap-1.5">
-        <span className="size-2.5 rounded-[3px] bg-(--chart-income)" aria-hidden /> Ingresos
+        <span className="size-2 rounded-full bg-(--chart-income)" aria-hidden /> Ingresos
       </span>
       <span className="flex items-center gap-1.5">
-        <span className="size-2.5 rounded-[3px] bg-(--chart-expense)" aria-hidden /> Gastos
+        <span className="size-2 rounded-full bg-(--chart-expense)" aria-hidden /> Gastos
       </span>
     </div>
   )
@@ -31,7 +31,7 @@ export function IncomeExpenseChart({ data }: { data: MonthPoint[] }) {
           barGap={2}
           barCategoryGap="28%"
         >
-          <CartesianGrid vertical={false} stroke="var(--separator)" />
+          <CartesianGrid vertical={false} stroke="var(--separator)" strokeDasharray="2 4" />
           <XAxis
             dataKey="key"
             tickFormatter={(k: string) => formatMonth(k, 'short')}
@@ -45,25 +45,27 @@ export function IncomeExpenseChart({ data }: { data: MonthPoint[] }) {
             tick={axis}
             tickLine={false}
             axisLine={false}
-            width={64}
+            width={56}
           />
           <Tooltip
             content={<ChartTooltip labels={{ income: 'Ingresos', expense: 'Gastos' }} />}
-            cursor={{ fill: 'var(--fill-2)' }}
+            cursor={{ fill: 'var(--fill-2)', radius: 8 }}
           />
           <Bar
             dataKey="income"
             fill="var(--chart-income)"
-            radius={[4, 4, 0, 0]}
+            radius={[6, 6, 2, 2]}
             maxBarSize={22}
-            animationDuration={600}
+            animationDuration={900}
+            animationEasing="ease-out"
           />
           <Bar
             dataKey="expense"
             fill="var(--chart-expense)"
-            radius={[4, 4, 0, 0]}
+            radius={[6, 6, 2, 2]}
             maxBarSize={22}
-            animationDuration={600}
+            animationDuration={900}
+            animationEasing="ease-out"
           />
         </BarChart>
       </ResponsiveContainer>

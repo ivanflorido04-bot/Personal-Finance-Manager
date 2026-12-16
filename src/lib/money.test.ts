@@ -1,4 +1,4 @@
-import { centsToInput, formatMoney, parseMoney, splitMoney } from '@/lib/money'
+import { centsToInput, formatMoney, parseMoney, sanitizeAmountInput, splitMoney } from '@/lib/money'
 
 describe('parseMoney', () => {
   it.each([
@@ -41,5 +41,39 @@ describe('centsToInput', () => {
   it('genera el texto editable', () => {
     expect(centsToInput(1250)).toBe('12,50')
     expect(centsToInput(1200)).toBe('12')
+  })
+})
+
+describe('sanitizeAmountInput', () => {
+  it.each([
+    ['12', '12'],
+    ['12,5', '12,5'],
+    ['12.50', '12.50'],
+    ['1.250,99', '1.250,99'],
+    ['12,', '12,'],
+    [',5', ',5'],
+    ['', ''],
+  ])('deja intacto lo válido o a medio escribir: "%s"', (input, expected) => {
+    expect(sanitizeAmountInput(input)).toBe(expected)
+  })
+
+  it.each([
+    ['12a', '12'],
+    ['abc', ''],
+    ['-5', '5'],
+    [' 30 € ', '30'],
+    ['1e5', '15'],
+    ['12,345', '12,34'],
+    ['1,2,3', '1,23'],
+    ['12,5.0', '12,50'],
+  ])('limpia "%s" → "%s"', (input, expected) => {
+    expect(sanitizeAmountInput(input)).toBe(expected)
+  })
+
+  it('lo que deja siempre lo entiende parseMoney (o está vacío o a medias)', () => {
+    for (const input of ['12a,5', '1.250,999', '€ 40', '7,']) {
+      const clean = sanitizeAmountInput(input)
+      expect(clean === '' || clean.endsWith(',') || parseMoney(clean) !== null).toBe(true)
+    }
   })
 })

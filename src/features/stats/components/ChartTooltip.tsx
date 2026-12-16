@@ -19,7 +19,7 @@ interface ChartTooltipProps {
 export function ChartTooltip({ active, payload, label, labels }: ChartTooltipProps) {
   if (!active || !payload?.length) return null
   return (
-    <div className="min-w-40 rounded-xl bg-elevated px-3.5 py-2.5 text-[13px] shadow-[0_8px_30px_rgb(0_0_0/0.16)] ring-1 ring-separator">
+    <div className="min-w-40 rounded-[14px] glass px-3.5 py-2.5 text-[13px]">
       <p className="mb-1.5 font-semibold">{formatMonth(String(label))}</p>
       <ul className="space-y-1">
         {payload.map((entry) => {

@@ -12,7 +12,10 @@ export function NotFoundPage() {
         title="Página no encontrada"
         description="Puede que lo que buscas se haya eliminado."
         action={
-          <Link to="/" className="font-semibold text-accent">
+          <Link
+            to="/"
+            className="inline-flex h-9 items-center rounded-full bg-accent/11 px-4 text-[14px] font-semibold text-accent transition-colors hover:bg-accent/16"
+          >
             Volver al inicio
           </Link>
         }

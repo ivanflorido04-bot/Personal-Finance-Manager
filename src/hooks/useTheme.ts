@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 
 import { useFinanceStore } from '@/store'
 
-const THEME_COLORS = { light: '#f2f2f7', dark: '#000000' } as const
+const THEME_COLORS = { light: '#f4f4f2', dark: '#09090b' } as const
 
 /** Aplica el tema elegido (o el del sistema) a <html> y lo sigue si el sistema cambia. */
 export function useApplyTheme() {

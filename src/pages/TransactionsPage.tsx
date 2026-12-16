@@ -2,7 +2,16 @@ import { ArrowLeftRight, Plus, SearchX } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { PageHeader } from '@/components/layout'
-import { Button, Card, EmptyState, Money, SegmentedControl } from '@/components/ui'
+import {
+  Button,
+  Card,
+  EmptyState,
+  SegmentedControl,
+  Select,
+  Stagger,
+  StaggerItem,
+  StatTile,
+} from '@/components/ui'
 import {
   TransactionList,
   useGoalsById,
@@ -47,42 +56,46 @@ export function TransactionsPage() {
   const summary = month === 'all' ? null : getMonthSummary(transactions, month)
 
   return (
-    <>
-      <PageHeader
-        title="Movimientos"
-        actions={
-          <Button
-            size="icon"
-            aria-label="Nuevo movimiento"
-            onClick={() => {
-              openNew()
-            }}
-          >
-            <Plus strokeWidth={2.5} />
-          </Button>
-        }
-      />
+    <Stagger>
+      <StaggerItem>
+        <PageHeader
+          title="Movimientos"
+          actions={
+            <Button
+              size="icon"
+              aria-label="Nuevo movimiento"
+              onClick={() => {
+                openNew()
+              }}
+            >
+              <Plus strokeWidth={2.5} />
+            </Button>
+          }
+        />
+      </StaggerItem>
 
       {movements.length === 0 ? (
-        <Card>
-          <EmptyState
-            icon={ArrowLeftRight}
-            title="Sin movimientos todavía"
-            description="Cada ingreso, gasto o dinero que apartes para un objetivo aparecerá aquí."
-            action={
-              <Button
-                onClick={() => {
-                  openNew()
-                }}
-              >
-                <Plus /> Añadir movimiento
-              </Button>
-            }
-          />
-        </Card>
+        <StaggerItem>
+          <Card>
+            <EmptyState
+              icon={ArrowLeftRight}
+              title="Sin movimientos todavía"
+              description="Cada ingreso, gasto o dinero que apartes para un objetivo aparecerá aquí."
+              action={
+                <Button
+                  onClick={() => {
+                    openNew()
+                  }}
+                >
+                  <Plus /> Añadir movimiento
+                </Button>
+              }
+            />
+          </Card>
+        </StaggerItem>
       ) : (
-        <div className="space-y-6">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="space-y-7">
+          <StaggerItem className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <SegmentedControl
               label="Filtrar por tipo"
               value={filter}
@@ -90,58 +103,65 @@ export function TransactionsPage() {
               options={filters}
               className="sm:w-96"
             />
-            <select
+            <Select
+              size="sm"
               aria-label="Filtrar por mes"
               value={month}
               onChange={(e) => {
                 setMonth(e.target.value)
               }}
-              className="h-9 cursor-pointer rounded-[10px] bg-fill px-3 text-[13px] font-semibold text-label outline-none focus-visible:outline-2 focus-visible:outline-accent"
-            >
-              <option value="all">Todos los meses</option>
-              {months.map((m) => (
-                <option key={m} value={m}>
-                  {formatMonth(m)}
-                </option>
-              ))}
-            </select>
-          </div>
+              options={[
+                { value: 'all', label: 'Todos los meses' },
+                ...months.map((m) => ({ value: m, label: formatMonth(m) })),
+              ]}
+              className="w-full sm:w-auto"
+            />
+          </StaggerItem>
 
           {summary && (
-            <div className="grid grid-cols-3 gap-3">
-              {[
-                { label: 'Ingresos', value: summary.income, className: 'text-income' },
-                { label: 'Gastos', value: summary.expense, className: '' },
-                { label: 'Balance', value: summary.net, className: '' },
-              ].map((item) => (
-                <Card key={item.label} className="p-4">
-                  <p className="text-[13px] text-label-2">{item.label}</p>
-                  <Money
-                    cents={item.value}
-                    className={`mt-0.5 block text-[17px] font-semibold ${item.className}`}
-                  />
-                </Card>
-              ))}
+            <div className="grid animate-[fade-up_360ms_var(--ease-out-soft)] grid-cols-3 gap-3">
+              <StatTile
+                label="Ingresos"
+                cents={summary.income}
+                valueClassName="text-[16px] text-income md:text-[20px]"
+              />
+              <StatTile
+                label="Gastos"
+                cents={summary.expense}
+                valueClassName="text-[16px] md:text-[20px]"
+              />
+              <StatTile
+                label="Balance"
+                cents={summary.net}
+                valueClassName="text-[16px] md:text-[20px]"
+              />
             </div>
           )}
 
-          {visible.length === 0 ? (
-            <Card>
-              <EmptyState
-                compact
-                icon={SearchX}
-                color="gray"
-                title="Nada por aquí"
-                description="No hay movimientos con estos filtros."
+          <StaggerItem>
+            {visible.length === 0 ? (
+              <Card>
+                <EmptyState
+                  compact
+                  icon={SearchX}
+                  color="gray"
+                  title="Nada por aquí"
+                  description="No hay movimientos con estos filtros."
+                />
+              </Card>
+            ) : (
+              <TransactionList
+                key={`${filter}-${month}`}
+                movements={visible}
+                goals={goals}
+                onSelect={openMovement}
               />
-            </Card>
-          ) : (
-            <TransactionList movements={visible} goals={goals} onSelect={openMovement} />
-          )}
+            )}
+          </StaggerItem>
         </div>
       )}
 
       {sheets}
-    </>
+    </Stagger>
   )
 }

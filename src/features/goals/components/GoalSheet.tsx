@@ -4,8 +4,17 @@ import { useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 
-import { Button, ConfirmSheet, Field, Input, Sheet } from '@/components/ui'
-import { cn } from '@/lib/cn'
+import {
+  Button,
+  ChoiceGroup,
+  ChoiceOption,
+  ConfirmSheet,
+  DecimalInput,
+  Field,
+  Input,
+  Sheet,
+  toast,
+} from '@/components/ui'
 import { tintStyle } from '@/lib/tint'
 import { centsToInput, formatMoney } from '@/lib/money'
 import { optionalAmountSchema, optionalDateSchema } from '@/lib/validation'
@@ -99,9 +108,12 @@ function GoalForm({
         void handleSubmit((values) => {
           if (goal) {
             updateGoal(goal.id, values)
+            toast('Objetivo actualizado')
             onDone()
           } else {
-            onDone(addGoal(values))
+            const id = addGoal(values)
+            toast('Objetivo creado')
+            onDone(id)
           }
         })(e)
       }
@@ -122,9 +134,7 @@ function GoalForm({
           error={errors.target?.message}
           hint="Sin meta, funciona como una hucha"
         >
-          {(props) => (
-            <Input inputMode="decimal" placeholder="0 €" {...props} {...register('target')} />
-          )}
+          {(props) => <DecimalInput placeholder="0 €" {...props} {...register('target')} />}
         </Field>
         <Field label="Fecha límite (opcional)" error={errors.deadline?.message}>
           {(props) => <Input type="date" {...props} {...register('deadline')} />}
@@ -137,37 +147,29 @@ function GoalForm({
             control={control}
             name="icon"
             render={({ field }) => (
-              <div
+              <ChoiceGroup
                 id={id}
-                role="radiogroup"
-                aria-label="Icono"
+                label="Icono"
+                value={field.value}
+                onChange={field.onChange}
+                radius={16}
+                tint={`var(--${color})`}
                 className="grid grid-cols-5 gap-2 sm:grid-cols-8"
               >
-                {Object.entries(goalIcons).map(([key, Icon]) => {
-                  const selected = field.value === key
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      aria-label={key}
-                      onClick={() => {
-                        field.onChange(key)
-                      }}
-                      style={tintStyle(color)}
-                      className={cn(
-                        'flex aspect-square cursor-pointer items-center justify-center rounded-2xl transition-all duration-200 ease-ios active:scale-95',
-                        selected
-                          ? 'bg-(--tint) text-white shadow-card'
-                          : 'bg-surface text-label-2 shadow-card hover:text-label',
-                      )}
-                    >
-                      <Icon className="size-5" strokeWidth={1.9} />
-                    </button>
-                  )
-                })}
-              </div>
+                {Object.entries(goalIcons).map(([key, Icon]) => (
+                  <ChoiceOption
+                    key={key}
+                    value={key}
+                    aria-label={key}
+                    style={tintStyle(color)}
+                    className="flex aspect-square items-center justify-center rounded-[16px] bg-surface text-label-2 shadow-card transition-[color,box-shadow,transform] duration-200 ease-ios not-data-highlighted:not-data-glass-dragging:hover:text-label not-data-highlighted:not-data-glass-dragging:hover:shadow-card-hover active:scale-95 data-highlighted:text-(--tint)"
+                  >
+                    {(highlighted) => (
+                      <Icon className="size-5" strokeWidth={highlighted ? 2.2 : 1.9} />
+                    )}
+                  </ChoiceOption>
+                ))}
+              </ChoiceGroup>
             )}
           />
         )}
@@ -179,30 +181,25 @@ function GoalForm({
             control={control}
             name="color"
             render={({ field }) => (
-              <div
+              <ChoiceGroup
                 id={id}
-                role="radiogroup"
-                aria-label="Color"
+                label="Color"
+                value={field.value}
+                onChange={field.onChange}
+                outset={5}
+                tint={`var(--${field.value})`}
                 className="flex flex-wrap gap-3 px-1"
               >
                 {goalColors.map((c) => (
-                  <button
+                  <ChoiceOption
                     key={c}
-                    type="button"
-                    role="radio"
-                    aria-checked={field.value === c}
+                    value={c}
                     aria-label={c}
-                    onClick={() => {
-                      field.onChange(c)
-                    }}
-                    className={cn(
-                      'size-8 cursor-pointer rounded-full transition-transform duration-200 ease-ios active:scale-90',
-                      field.value === c && 'ring-2 ring-(--tint) ring-offset-2 ring-offset-bg',
-                    )}
+                    className="size-8 rounded-full shadow-[inset_0_1px_0_rgb(255_255_255/0.25)] transition-transform duration-200 ease-ios not-aria-checked:not-data-glass-dragging:hover:scale-110 active:scale-90"
                     style={{ ...tintStyle(c), background: `var(--${c})` }}
                   />
                 ))}
-              </div>
+              </ChoiceGroup>
             )}
           />
         )}
@@ -239,6 +236,7 @@ function GoalForm({
           confirmLabel="Eliminar objetivo"
           onConfirm={() => {
             deleteGoal(goal.id)
+            toast('Objetivo eliminado')
             onDeleted()
           }}
         />
