@@ -11,6 +11,7 @@ export {
   GLASS_KEY_ATTR,
   GlassCapsule,
   type GlassRect,
+  type TouchDrag,
   useGlassIndicator,
 } from './glass'
 export { IconTile } from './IconTile'

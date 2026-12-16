@@ -65,8 +65,10 @@ export function StatTile({
 }: StatTileProps) {
   return (
     <Card className={cn('flex min-w-0 flex-col p-4 md:p-5', className)}>
-      <div className="flex items-center justify-between gap-2">
-        <p className="truncate text-footnote font-medium text-label-2">{label}</p>
+      <div className="flex items-start justify-between gap-2">
+        <p className="min-w-0 text-footnote font-medium text-pretty break-words text-label-2">
+          {label}
+        </p>
         {icon}
       </div>
       <div
@@ -77,7 +79,7 @@ export function StatTile({
       >
         {value ?? (cents !== undefined && <Money cents={cents} animate />)}
       </div>
-      {meta && <div className="mt-1.5 truncate text-footnote text-label-2">{meta}</div>}
+      {meta && <div className="mt-1.5 text-footnote text-pretty text-label-2">{meta}</div>}
     </Card>
   )
 }

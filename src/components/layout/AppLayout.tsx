@@ -24,7 +24,7 @@ export function AppLayout() {
           initial={reduceMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: durations.base, ease: easeOutSoft }}
-          className="mx-auto w-full max-w-[1080px] px-5 pt-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] pb-36 min-[1180px]:pt-14 md:px-10 md:pt-[4.75rem] md:pb-20"
+          className="mx-auto w-full max-w-[1080px] px-5 pt-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] pb-[calc(9rem+env(safe-area-inset-bottom))] min-[1180px]:pt-14 md:px-10 md:pt-[4.75rem] md:pb-20"
         >
           <Outlet />
         </motion.div>

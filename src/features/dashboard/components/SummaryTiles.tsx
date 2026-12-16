@@ -49,16 +49,11 @@ export function SummaryTiles() {
               'Este mes'
             )
           ) : (
-            <span
-              className={cn(
-                'inline-flex items-center gap-1 font-medium',
-                change > 0 ? 'text-red' : 'text-green',
-              )}
-            >
+            <span className={cn('font-medium', change > 0 ? 'text-red' : 'text-green')}>
               {change > 0 ? (
-                <TrendingUp className="size-3.5 shrink-0" />
+                <TrendingUp className="mr-1 inline size-3.5 shrink-0 align-[-0.15em]" />
               ) : (
-                <TrendingDown className="size-3.5 shrink-0" />
+                <TrendingDown className="mr-1 inline size-3.5 shrink-0 align-[-0.15em]" />
               )}
               {formatPercent(Math.abs(change))} {change > 0 ? 'más' : 'menos'} que el mes pasado
             </span>

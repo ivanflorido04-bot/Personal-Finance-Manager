@@ -23,6 +23,40 @@ const LONG_PRESS_MS = 260
 const MOUSE_DRAG_THRESHOLD = 4
 /** En táctil, si el dedo se mueve antes de completar la pulsación larga, no es un arrastre. */
 const TOUCH_SLOP = 8
+/** Con `touchDrag: 'immediate'`, distancia a partir de la cual se decide la dirección del gesto. */
+const TOUCH_DIRECTION_SLOP = 10
+/** Tras soltar el cristal, el clic que llegue en este tiempo se descarta (ms). */
+const CLICK_SUPPRESS_MS = 500
+/** Vibración al pasar sobre otra opción mientras se arrastra (ms). */
+const HAPTIC_MS = 8
+
+/**
+ * Cómo se levanta el cristal con el dedo:
+ * - `longPress`: manteniendo pulsado sobre la opción activa (no interfiere con el scroll).
+ * - `immediate`: deslizando en horizontal desde la opción activa, sin esperar; un
+ *   movimiento sobre todo vertical se deja al navegador (scroll). El contenedor debe
+ *   llevar `touch-action: pan-y` para que el navegador no se quede el gesto horizontal.
+ */
+export type TouchDrag = 'longPress' | 'immediate'
+
+interface GlassIndicatorOptions {
+  /** Px que el cristal sobresale de la opción. */
+  outset?: number
+  /** Con esta función el cristal se puede arrastrar; recibe la opción donde se suelta. */
+  onSelect?: (key: string) => void
+  /** Cómo empieza el arrastre con el dedo. Por defecto, `longPress`. */
+  touchDrag?: TouchDrag
+  /** Vibración muy corta (si el dispositivo la admite) al cambiar de destino arrastrando. */
+  haptics?: boolean
+}
+
+function vibrate() {
+  try {
+    if (typeof navigator.vibrate === 'function') navigator.vibrate(HAPTIC_MS)
+  } catch {
+    // Algunos navegadores lo bloquean sin una interacción previa: no es importante.
+  }
+}
 
 interface Placed {
   key: string
@@ -70,13 +104,13 @@ function nearest(targets: Placed[], cx: number, cy: number) {
  * Si cambia el tamaño (ventana, fuentes, contenido) se recoloca sin animar.
  *
  * Con `onSelect`, el cristal se puede agarrar (como el de la barra lateral): pulsar y
- * mover con el ratón, o mantener pulsado en táctil, sobre la opción activa lo levanta;
- * sigue al puntero y al soltarlo elige la opción más cercana. Hay que repartir
- * `dragProps` en el contenedor.
+ * mover con el ratón sobre la opción activa lo levanta; con el dedo, según `touchDrag`
+ * (pulsación larga, o deslizar en horizontal con `immediate`). Sigue al puntero y al
+ * soltarlo elige la opción más cercana. Hay que repartir `dragProps` en el contenedor.
  */
 export function useGlassIndicator<E extends HTMLElement = HTMLDivElement>(
   activeKey: string | null | undefined,
-  { outset = 0, onSelect }: { outset?: number; onSelect?: (key: string) => void } = {},
+  { outset = 0, onSelect, touchDrag = 'longPress', haptics = false }: GlassIndicatorOptions = {},
 ) {
   const containerRef = useRef<E>(null)
   const reduceMotion = Boolean(useReducedMotion())
@@ -89,7 +123,8 @@ export function useGlassIndicator<E extends HTMLElement = HTMLDivElement>(
   const [lifted, setLifted] = useState(false)
   const [dropTarget, setDropTarget] = useState<string | null>(null)
   const gesture = useRef<Gesture | null>(null)
-  const suppressClick = useRef(false)
+  /** Hasta cuándo (performance.now) se descarta el clic que sigue a soltar el cristal. */
+  const suppressClickUntil = useRef(0)
 
   const measure = useCallback(
     (el: HTMLElement): Placed | null => {
@@ -201,6 +236,7 @@ export function useGlassIndicator<E extends HTMLElement = HTMLDivElement>(
       // El puntero ya no está activo: se siguen recibiendo los eventos de window.
     }
     document.body.style.userSelect = 'none'
+    document.body.style.setProperty('-webkit-user-select', 'none')
     setLifted(true)
   }, [measure, x, y])
 
@@ -211,6 +247,7 @@ export function useGlassIndicator<E extends HTMLElement = HTMLDivElement>(
       if (element?.getAttribute(GLASS_KEY_ATTR) !== activeKey) return
       const origin = activeKey
       const mouse = event.pointerType === 'mouse'
+      const immediate = !mouse && touchDrag === 'immediate'
 
       const onMove = (move: PointerEvent) => {
         const current = gesture.current
@@ -218,9 +255,17 @@ export function useGlassIndicator<E extends HTMLElement = HTMLDivElement>(
         const dx = move.clientX - current.startX
         const dy = move.clientY - current.startY
         if (!current.active) {
-          if (mouse && Math.hypot(dx, dy) > MOUSE_DRAG_THRESHOLD) {
+          if (mouse) {
+            if (Math.hypot(dx, dy) > MOUSE_DRAG_THRESHOLD) lift()
+          } else if (immediate) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) <= TOUCH_DIRECTION_SLOP) return
+            if (Math.abs(dy) >= Math.abs(dx)) {
+              // Sobre todo vertical: es un scroll de la página, no un arrastre.
+              endGesture()
+              return
+            }
             lift()
-          } else if (!mouse && Math.hypot(dx, dy) > TOUCH_SLOP) {
+          } else if (Math.hypot(dx, dy) > TOUCH_SLOP) {
             // Se movió antes de la pulsación larga: es un toque o un desplazamiento normal.
             endGesture()
             return
@@ -243,9 +288,15 @@ export function useGlassIndicator<E extends HTMLElement = HTMLDivElement>(
         if (target && target.key !== current.dropTarget) {
           current.dropTarget = target.key
           setDropTarget(target.key)
+          if (haptics && !current.mouse) vibrate()
           // Si las opciones no miden lo mismo, el cristal adopta el tamaño de la de debajo.
-          void animate(width, target.width, glassSettle)
-          void animate(height, target.height, glassSettle)
+          if (reduceMotion) {
+            width.jump(target.width)
+            height.jump(target.height)
+          } else {
+            void animate(width, target.width, glassSettle)
+            void animate(height, target.height, glassSettle)
+          }
         }
       }
 
@@ -257,11 +308,9 @@ export function useGlassIndicator<E extends HTMLElement = HTMLDivElement>(
         if (!active) return
         setLifted(false)
         setDropTarget(null)
-        // El clic que sigue a soltar no debe volver a elegir la opción de origen.
-        suppressClick.current = true
-        setTimeout(() => {
-          suppressClick.current = false
-        }, 0)
+        // El clic que sigue a soltar no debe repetir la elección (en táctil puede llegar
+        // algo después del pointerup, por eso se descarta durante un instante).
+        suppressClickUntil.current = performance.now() + CLICK_SUPPRESS_MS
         const destination = cancelled ? origin : target
         const rect = targets.find((t) => t.key === destination)
         if (rect) {
@@ -298,7 +347,7 @@ export function useGlassIndicator<E extends HTMLElement = HTMLDivElement>(
         originY: y.get(),
         element,
         active: false,
-        timer: mouse ? undefined : setTimeout(lift, LONG_PRESS_MS),
+        timer: mouse || immediate ? undefined : setTimeout(lift, LONG_PRESS_MS),
         targets: [],
         dropTarget: origin,
         cleanup: () => {
@@ -306,15 +355,16 @@ export function useGlassIndicator<E extends HTMLElement = HTMLDivElement>(
           window.removeEventListener('pointerup', onUp)
           window.removeEventListener('pointercancel', onCancel)
           document.body.style.userSelect = ''
+          document.body.style.removeProperty('-webkit-user-select')
         },
       }
     },
-    [activeKey, endGesture, height, lift, onSelect, reduceMotion, width, x, y],
+    [activeKey, endGesture, haptics, height, lift, onSelect, reduceMotion, touchDrag, width, x, y],
   )
 
   const onClickCapture = useCallback((event: ReactMouseEvent) => {
-    if (!suppressClick.current) return
-    suppressClick.current = false
+    if (performance.now() > suppressClickUntil.current) return
+    suppressClickUntil.current = 0
     event.preventDefault()
     event.stopPropagation()
   }, [])

@@ -1,7 +1,8 @@
 import { X } from 'lucide-react'
-import { type ReactNode } from 'react'
+import { type FocusEvent, type ReactNode } from 'react'
 import { Drawer } from 'vaul'
 
+import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { cn } from '@/lib/cn'
 
 interface SheetProps {
@@ -15,9 +16,21 @@ interface SheetProps {
 
 /**
  * Hoja que sube desde abajo, como las de iOS. Se cierra arrastrando, con Esc o con la X.
- * En escritorio flota separada del borde inferior.
+ * En escritorio flota separada del borde inferior. Con el teclado en pantalla sube por
+ * encima de él y el campo con el foco se desplaza para quedar a la vista.
  */
 export function Sheet({ open, onOpenChange, title, description, children, className }: SheetProps) {
+  const keyboard = useKeyboardInset(open)
+
+  const revealField = (event: FocusEvent<HTMLElement>) => {
+    const field = event.target
+    if (!field.matches('input, textarea, select, [contenteditable="true"]')) return
+    // Tras abrirse el teclado (y recolocarse la hoja), el campo se lleva a la vista.
+    setTimeout(() => {
+      field.scrollIntoView({ block: 'nearest' })
+    }, 300)
+  }
+
   return (
     <Drawer.Root open={open} onOpenChange={onOpenChange} repositionInputs={false}>
       <Drawer.Portal>
@@ -26,8 +39,15 @@ export function Sheet({ open, onOpenChange, title, description, children, classN
           className={cn(
             'fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-[520px] flex-col',
             'rounded-t-[32px] bg-bg shadow-float outline-none sm:bottom-6 sm:rounded-[32px]',
+            keyboard.inset > 0 && 'sm:bottom-0',
             className,
           )}
+          style={
+            keyboard.inset > 0
+              ? { bottom: keyboard.inset, maxHeight: keyboard.visibleHeight - 12 }
+              : undefined
+          }
+          onFocus={revealField}
         >
           <div
             className="mx-auto mt-2.5 h-[5px] w-9 shrink-0 rounded-full bg-label-3/50"
@@ -54,7 +74,7 @@ export function Sheet({ open, onOpenChange, title, description, children, classN
               <X className="size-4" strokeWidth={2.5} />
             </Drawer.Close>
           </header>
-          <div className="animate-[fade-up_480ms_var(--ease-out-soft)_80ms_both] overflow-y-auto px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+          <div className="animate-[fade-up_480ms_var(--ease-out-soft)_80ms_both] [scroll-padding-block:1rem] overflow-y-auto px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
             {children}
           </div>
         </Drawer.Content>

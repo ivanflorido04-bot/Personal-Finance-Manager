@@ -73,7 +73,7 @@ export function GoalsPage() {
               </p>
             </Card>
           </StaggerItem>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {goals.map((goal) => (
               <StaggerItem key={goal.id}>
                 <GoalCard goal={goal} saved={savedByGoal.get(goal.id) ?? 0} />

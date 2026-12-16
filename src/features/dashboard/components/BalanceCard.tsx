@@ -31,7 +31,7 @@ function QuickAction({
       type="button"
       onClick={onClick}
       style={tintStyle(color)}
-      className="group flex h-12 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-[15px] bg-fill-2 text-[14px] font-semibold shadow-[inset_0_0_0_1px_var(--separator)] transition-[background-color,transform] duration-200 ease-ios hover:bg-fill active:scale-[0.96] active:duration-100"
+      className="group flex h-12 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-[15px] bg-fill-2 px-1.5 text-[14px] font-semibold shadow-[inset_0_0_0_1px_var(--separator)] transition-[background-color,transform] duration-200 ease-ios hover:bg-fill active:scale-[0.96] active:duration-100 max-[379px]:gap-1.5 max-[379px]:text-[13px]"
     >
       <span className="flex size-6 shrink-0 items-center justify-center rounded-full tinted transition-transform duration-300 ease-ios group-hover:scale-110 [&_svg]:size-3.5">
         {icon}
@@ -74,7 +74,7 @@ export function BalanceCard({ onIncome, onExpense, onSave }: BalanceCardProps) {
         {hasTrend && trend.delta !== 0 && (
           <span
             className={cn(
-              'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold',
+              'inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap',
               trend.delta > 0 ? 'bg-green/12 text-green' : 'bg-red/12 text-red',
             )}
           >
