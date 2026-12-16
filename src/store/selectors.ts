@@ -20,8 +20,9 @@ export function useFreeToSpend() {
   const contributions = useFinanceStore((s) => s.contributions)
   const goals = useFinanceStore((s) => s.goals)
   const planned = useFinanceStore((s) => s.planned)
+  const recurring = useFinanceStore((s) => s.recurring)
   return useMemo(
-    () => getFreeToSpend({ transactions, contributions, goals, planned }),
-    [transactions, contributions, goals, planned],
+    () => getFreeToSpend({ transactions, contributions, goals, planned, recurring }),
+    [transactions, contributions, goals, planned, recurring],
   )
 }

@@ -41,6 +41,15 @@ function QuickAction({
   )
 }
 
+/** "2 compras y 3 gastos fijos de los próximos 30 días", según lo que haya. */
+function reservedLabel(purchases: number, fixed: number) {
+  const parts = [
+    purchases > 0 ? (purchases === 1 ? 'una compra' : `${purchases} compras`) : null,
+    fixed > 0 ? (fixed === 1 ? 'un gasto fijo' : `${fixed} gastos fijos`) : null,
+  ].filter(Boolean)
+  return `${parts.join(' y ')} de los próximos 30 días`
+}
+
 /** Evolución del dinero total en los últimos meses (desde el primer movimiento). */
 function useTrend() {
   const transactions = useFinanceStore((s) => s.transactions)
@@ -63,7 +72,7 @@ function useTrend() {
 
 export function BalanceCard({ onIncome, onExpense, onSave }: BalanceCardProps) {
   const { available } = useBalances()
-  const { free, reserved, upcomingCount } = useFreeToSpend()
+  const { free, reserved, upcomingCount, fixedCount } = useFreeToSpend()
   const trend = useTrend()
   const hasTrend = trend.values.length > 1
 
@@ -94,11 +103,10 @@ export function BalanceCard({ onIncome, onExpense, onSave }: BalanceCardProps) {
         className="mt-2 text-[46px] leading-none tracking-[-0.045em] md:text-[60px]"
       />
 
-      {upcomingCount > 0 && (
+      {reserved > 0 && (
         <p className="mt-3 text-[14px] text-pretty text-label-2">
           <Money cents={free} className="font-semibold text-label" /> libres tras reservar{' '}
-          <Money cents={reserved} /> para{' '}
-          {upcomingCount === 1 ? 'una compra próxima' : `${upcomingCount} compras próximas`}
+          <Money cents={reserved} /> para {reservedLabel(upcomingCount, fixedCount)}
         </p>
       )}
 

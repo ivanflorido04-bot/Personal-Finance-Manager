@@ -1,4 +1,7 @@
 import { useEffect } from 'react'
+
+import { toast } from '@/components/ui'
+import { formatMoney } from '@/lib/money'
 import { RouterProvider } from 'react-router'
 
 import { router } from '@/app/router'
@@ -19,6 +22,26 @@ export function SignedInApp({ userId }: { userId: string }) {
       stopSync()
     }
   }, [userId])
+
+  // Apunta los gastos recurrentes que tocan: al abrir y cada vez que se vuelve a la app.
+  useEffect(() => {
+    if (!ready || !onboarded) return
+    const run = () => {
+      const added = useFinanceStore.getState().processRecurring()
+      const [first] = added
+      if (added.length === 1 && first)
+        toast(`${first.note} apuntado · −${formatMoney(first.amount)}`)
+      else if (added.length > 1) toast(`${added.length} gastos fijos apuntados`)
+    }
+    run()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') run()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [ready, onboarded])
 
   if (!ready) {
     return (

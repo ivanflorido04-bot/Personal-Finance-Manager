@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-import { emptyData, selectData, useFinanceStore } from '@/store'
+import { emptyData, normalizeData, selectData, useFinanceStore } from '@/store'
 import { type FinanceData } from '@/types/models'
 
 import { diffData, hasContent, isEmpty, mergeGuestData, sameData } from './diff'
@@ -45,7 +45,11 @@ interface Meta {
 function readMeta(): Meta {
   try {
     const raw = localStorage.getItem(META_KEY)
-    if (raw) return JSON.parse(raw) as Meta
+    if (raw) {
+      const meta = JSON.parse(raw) as Meta
+      // La foto puede venir de una versión anterior sin alguna colección.
+      return { ...meta, snapshot: meta.snapshot ? normalizeData(meta.snapshot) : null }
+    }
   } catch {
     // Datos corruptos: se ignoran y se vuelve a descargar todo.
   }

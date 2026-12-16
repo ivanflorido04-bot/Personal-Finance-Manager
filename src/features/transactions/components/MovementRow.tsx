@@ -31,7 +31,18 @@ export function MovementRow({ movement, goals, onSelect, showDate = false }: Mov
         onClick={select}
         leading={<IconTile icon={category.icon} color={category.color} />}
         title={t.note || category.name}
-        subtitle={subtitle || undefined}
+        subtitle={
+          t.recurringId ? (
+            <span className="flex items-center gap-1.5">
+              <span className="truncate">{subtitle || category.name}</span>
+              <span className="shrink-0 rounded-full bg-indigo/12 px-1.5 py-px text-[11px] font-semibold text-indigo">
+                Fijo
+              </span>
+            </span>
+          ) : (
+            subtitle || undefined
+          )
+        }
         trailing={
           <Money
             cents={t.type === 'income' ? t.amount : -t.amount}

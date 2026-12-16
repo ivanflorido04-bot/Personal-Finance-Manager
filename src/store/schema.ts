@@ -31,6 +31,7 @@ export const financeDataSchema = z.object({
       note: z.string(),
       date: isoDate,
       createdAt: z.string(),
+      recurringId: z.string().nullable().optional(),
     }),
   ),
   goals: z.array(
@@ -67,6 +68,23 @@ export const financeDataSchema = z.object({
       createdAt: z.string(),
     }),
   ),
+  recurring: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        amount: cents.positive(),
+        categoryId: z.string(),
+        frequency: z.enum(['weekly', 'monthly', 'yearly']),
+        anchorDate: isoDate,
+        reminderDays: z.union([z.literal(0), z.literal(1), z.literal(3)]),
+        autoAdd: z.boolean(),
+        pausedAt: isoDate.nullable(),
+        lastProcessed: isoDate.nullable(),
+        createdAt: z.string(),
+      }),
+    )
+    .default([]),
   settings: z.object({ theme: z.enum(['system', 'light', 'dark']) }),
 }) satisfies z.ZodType<FinanceData>
 

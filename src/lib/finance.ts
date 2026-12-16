@@ -1,11 +1,13 @@
 import { INITIAL_BALANCE_CATEGORY } from '@/features/transactions/categories'
-import { isWithinNextDays, monthKey, monthsUntil, type ISODate } from '@/lib/dates'
+import { isWithinNextDays, monthKey, monthsUntil, toISODate, type ISODate } from '@/lib/dates'
 import { type Cents } from '@/lib/money'
+import { upcomingCharges } from '@/lib/recurring'
 import {
   type Contribution,
   type FinanceData,
   type Goal,
   type PlannedPurchase,
+  type RecurringExpense,
   type Transaction,
 } from '@/types/models'
 
@@ -106,14 +108,34 @@ export function getAffordability(
  * Lo que queda libre tras reservar las compras pendientes de los próximos `days` días
  * (descontando lo que ya cubren sus objetivos).
  */
-export function getFreeToSpend(data: Data, days = 30, now: Date = new Date()) {
+/**
+ * Lo que queda libre tras reservar las compras pendientes y los gastos fijos de los
+ * próximos `days` días (descontando lo que ya cubren los objetivos de las compras).
+ */
+export function getFreeToSpend(
+  data: Data & { recurring?: readonly RecurringExpense[] },
+  days = 30,
+  now: Date = new Date(),
+) {
   const { available } = getBalances(data)
   const savedByGoal = getSavedByGoal(data.contributions)
   const upcoming = data.planned.filter(
     (p) => p.status === 'pending' && p.date !== null && isWithinNextDays(p.date, days, now),
   )
-  const reserved = sumBy(upcoming, (p) => getAffordability(p, Infinity, savedByGoal).fromAvailable)
-  return { free: available - reserved, reserved, upcomingCount: upcoming.length }
+  const reservedPlanned = sumBy(
+    upcoming,
+    (p) => getAffordability(p, Infinity, savedByGoal).fromAvailable,
+  )
+  const charges = upcomingCharges(data.recurring ?? [], toISODate(now), days)
+  const reservedFixed = sumBy(charges, (c) => c.recurring.amount)
+  const reserved = reservedPlanned + reservedFixed
+  return {
+    free: available - reserved,
+    reserved,
+    reservedFixed,
+    upcomingCount: upcoming.length,
+    fixedCount: charges.length,
+  }
 }
 
 export interface MonthSummary {

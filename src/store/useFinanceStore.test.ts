@@ -92,3 +92,61 @@ describe('useFinanceStore', () => {
     expect(saved.state.profile.name).toBe('Iván')
   })
 })
+
+describe('gastos recurrentes', () => {
+  const input = {
+    name: 'Gimnasio',
+    amount: 2990,
+    categoryId: 'health',
+    frequency: 'monthly' as const,
+    anchorDate: '2026-01-18',
+    reminderDays: 1 as const,
+    autoAdd: true,
+  }
+
+  beforeEach(() => {
+    // "Hoy" es el 10 de enero de 2026: el primer cobro (día 18) aún no ha llegado.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 0, 10, 12))
+    useFinanceStore.setState({ recurring: [], transactions: [] })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('apunta los cobros que han llegado una sola vez, aunque se procese dos veces', () => {
+    const id = store().addRecurring(input)
+    store().processRecurring('2026-03-20')
+    const again = store().processRecurring('2026-03-20')
+    const charges = store().transactions.filter((t) => t.recurringId === id)
+    expect(charges.map((t) => t.date)).toEqual(['2026-01-18', '2026-02-18', '2026-03-18'])
+    expect(again).toEqual([])
+    expect(store().recurring[0]?.lastProcessed).toBe('2026-03-18')
+  })
+
+  it('si no se apunta solo, espera a que se confirme u omita', () => {
+    const id = store().addRecurring({ ...input, autoAdd: false })
+    expect(store().processRecurring('2026-01-20')).toEqual([])
+    store().confirmCharge(id, '2026-01-18', 3500)
+    expect(store().transactions[0]).toMatchObject({ amount: 3500, recurringId: id })
+    store().skipCharge(id, '2026-02-18')
+    expect(store().recurring[0]?.lastProcessed).toBe('2026-02-18')
+  })
+
+  it('al eliminarlo, los cobros apuntados se quedan sin vínculo', () => {
+    const id = store().addRecurring(input)
+    store().processRecurring('2026-01-18')
+    store().deleteRecurring(id)
+    expect(store().recurring).toHaveLength(0)
+    expect(store().transactions[0]?.recurringId).toBeNull()
+  })
+
+  it('al reanudar no apunta lo del tiempo en pausa', () => {
+    const id = store().addRecurring({ ...input, anchorDate: '2099-01-01' })
+    store().pauseRecurring(id)
+    store().resumeRecurring(id)
+    expect(store().recurring[0]?.pausedAt).toBeNull()
+    expect(store().recurring[0]?.lastProcessed).not.toBeNull()
+  })
+})

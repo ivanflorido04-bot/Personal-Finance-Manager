@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/layout'
 import { Button, EmptyState, ListGroup, SectionHeader, Stagger, StaggerItem } from '@/components/ui'
 import { BalanceCard, SummaryTiles } from '@/features/dashboard'
 import { ContributionSheet, GoalCard } from '@/features/goals'
+import { ChargeNotices } from '@/features/recurring'
 import { PlannedRow, usePendingPlanned } from '@/features/planned'
 import { MovementRow, useGoalsById, useMovements, useMovementSheets } from '@/features/transactions'
 import { getAffordability } from '@/lib/finance'
@@ -74,6 +75,7 @@ export function DashboardPage() {
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="space-y-4">
+          <ChargeNotices />
           <StaggerItem>
             <BalanceCard
               onIncome={() => {

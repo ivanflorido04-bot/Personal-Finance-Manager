@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/layout'
 import {
   Button,
   Card,
+  SegmentedControl,
   EmptyState,
   ListGroup,
   SectionHeader,
@@ -20,6 +21,7 @@ import {
   PlannedSheet,
   usePendingPlanned,
 } from '@/features/planned'
+import { RecurringOverview, RecurringSheet } from '@/features/recurring'
 import { useGoalsById } from '@/features/transactions'
 import { getAffordability, sumBy } from '@/lib/finance'
 import { useBalances, useFinanceStore, useFreeToSpend, useSavedByGoal } from '@/store'
@@ -33,9 +35,13 @@ export function PlannedPage() {
   const { available } = useBalances()
   const { reserved } = useFreeToSpend()
   const [params, setParams] = useSearchParams()
+  const view = params.get('vista') === 'recurrentes' ? 'recurring' : 'purchases'
+  const [creatingRecurring, setCreatingRecurring] = useState(
+    view === 'recurring' && params.get('nuevo') === '1',
+  )
 
   const [editor, setEditor] = useState<{ open: boolean; purchase: PlannedPurchase | null }>({
-    open: params.get('nuevo') === '1',
+    open: view === 'purchases' && params.get('nuevo') === '1',
     purchase: null,
   })
   const [actions, setActions] = useState<PlannedPurchase | null>(null)
@@ -58,6 +64,13 @@ export function PlannedPage() {
   const setEditorOpen = (open: boolean) => {
     setEditor((s) => ({ ...s, open }))
     if (!open && params.has('nuevo')) setParams({}, { replace: true })
+  }
+  const setRecurringOpen = (open: boolean) => {
+    setCreatingRecurring(open)
+    if (!open && params.has('nuevo')) setParams({ vista: 'recurrentes' }, { replace: true })
+  }
+  const setView = (next: 'purchases' | 'recurring') => {
+    setParams(next === 'recurring' ? { vista: 'recurrentes' } : {}, { replace: true })
   }
 
   const renderRows = (items: PlannedPurchase[]) => (
@@ -85,9 +98,10 @@ export function PlannedPage() {
           actions={
             <Button
               size="icon"
-              aria-label="Planificar compra"
+              aria-label={view === 'recurring' ? 'Añadir gasto recurrente' : 'Planificar compra'}
               onClick={() => {
-                openEditor(null)
+                if (view === 'recurring') setRecurringOpen(true)
+                else openEditor(null)
               }}
             >
               <Plus strokeWidth={2.5} />
@@ -96,7 +110,26 @@ export function PlannedPage() {
         />
       </StaggerItem>
 
-      {planned.length === 0 ? (
+      <StaggerItem className="mb-8">
+        <SegmentedControl<'purchases' | 'recurring'>
+          label="Tipo de plan"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'purchases', label: 'Compras' },
+            { value: 'recurring', label: 'Recurrentes' },
+          ]}
+          className="md:max-w-sm"
+        />
+      </StaggerItem>
+
+      {view === 'recurring' ? (
+        <RecurringOverview
+          onCreate={() => {
+            setRecurringOpen(true)
+          }}
+        />
+      ) : planned.length === 0 ? (
         <StaggerItem>
           <Card>
             <EmptyState
@@ -150,6 +183,7 @@ export function PlannedPage() {
         </div>
       )}
 
+      <RecurringSheet open={creatingRecurring} onOpenChange={setRecurringOpen} />
       <PlannedSheet open={editor.open} onOpenChange={setEditorOpen} purchase={editor.purchase} />
 
       <Sheet

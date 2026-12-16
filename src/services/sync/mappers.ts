@@ -3,6 +3,7 @@ import {
   type GoalRow,
   type PlannedRow,
   type ProfileRow,
+  type RecurringRow,
   type TransactionRow,
 } from '@/lib/database.types'
 import {
@@ -11,6 +12,7 @@ import {
   type Goal,
   type PlannedPurchase,
   type Profile,
+  type RecurringExpense,
   type ThemePreference,
   type Transaction,
 } from '@/types/models'
@@ -32,6 +34,7 @@ export const transactionToRow = (t: Transaction, userId: string): Insert<Transac
   note: t.note,
   date: t.date,
   created_at: t.createdAt,
+  recurring_id: t.recurringId ?? null,
 })
 
 export const rowToTransaction = (r: TransactionRow): Transaction => ({
@@ -41,6 +44,39 @@ export const rowToTransaction = (r: TransactionRow): Transaction => ({
   categoryId: r.category_id,
   note: r.note,
   date: r.date,
+  createdAt: toISO(r.created_at),
+  ...(r.recurring_id ? { recurringId: r.recurring_id } : {}),
+})
+
+export const recurringToRow = (r: RecurringExpense, userId: string): Insert<RecurringRow> => ({
+  id: r.id,
+  user_id: userId,
+  name: r.name,
+  amount: r.amount,
+  category_id: r.categoryId,
+  frequency: r.frequency,
+  anchor_date: r.anchorDate,
+  reminder_days: r.reminderDays,
+  auto_add: r.autoAdd,
+  paused_at: r.pausedAt,
+  last_processed: r.lastProcessed,
+  created_at: r.createdAt,
+})
+
+const reminder = (days: number): RecurringExpense['reminderDays'] =>
+  days === 1 || days === 3 ? days : 0
+
+export const rowToRecurring = (r: RecurringRow): RecurringExpense => ({
+  id: r.id,
+  name: r.name,
+  amount: r.amount,
+  categoryId: r.category_id,
+  frequency: r.frequency === 'weekly' || r.frequency === 'yearly' ? r.frequency : 'monthly',
+  anchorDate: r.anchor_date,
+  reminderDays: reminder(r.reminder_days),
+  autoAdd: r.auto_add,
+  pausedAt: r.paused_at,
+  lastProcessed: r.last_processed,
   createdAt: toISO(r.created_at),
 })
 

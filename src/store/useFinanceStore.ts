@@ -5,21 +5,27 @@ import { INITIAL_BALANCE_CATEGORY } from '@/features/transactions/categories'
 import { today, type ISODate } from '@/lib/dates'
 import { getSavedByGoal } from '@/lib/finance'
 import { createId } from '@/lib/id'
+import { chargeId, dayBefore, dueOccurrences } from '@/lib/recurring'
 import { type Cents } from '@/lib/money'
 import {
   type FinanceData,
   type Goal,
   type PlannedPurchase,
+  type RecurringExpense,
   type ThemePreference,
   type Transaction,
 } from '@/types/models'
 
 export const STORAGE_KEY = 'pfm-data'
-export const STORAGE_VERSION = 1
+export const STORAGE_VERSION = 2
 
 export type TransactionInput = Omit<Transaction, 'id' | 'createdAt'>
 export type GoalInput = Omit<Goal, 'id' | 'createdAt'>
 export type PlannedInput = Omit<PlannedPurchase, 'id' | 'createdAt' | 'status' | 'doneAt'>
+export type RecurringInput = Omit<
+  RecurringExpense,
+  'id' | 'createdAt' | 'pausedAt' | 'lastProcessed'
+>
 
 interface Actions {
   completeOnboarding: (input: { name: string; initialBalance: Cents }) => void
@@ -43,6 +49,20 @@ interface Actions {
   /** Crea el gasto real y, si la compra está vinculada a un objetivo, usa ese dinero. */
   completePlanned: (id: string, input: { amount: Cents; date: ISODate }) => void
 
+  addRecurring: (input: RecurringInput) => string
+  /** Al cambiar el primer cobro, empieza a contar desde la nueva fecha. */
+  updateRecurring: (id: string, input: RecurringInput) => void
+  /** Los cobros ya apuntados se quedan en Movimientos, sin vínculo. */
+  deleteRecurring: (id: string) => void
+  pauseRecurring: (id: string) => void
+  /** Reanuda sin apuntar los cobros del tiempo en pausa. */
+  resumeRecurring: (id: string) => void
+  /** Apunta los cobros automáticos que ya han llegado. Devuelve los movimientos creados. */
+  processRecurring: (today?: ISODate) => Transaction[]
+  /** Apunta un cobro pendiente de confirmar (con el importe real) u omítelo. */
+  confirmCharge: (id: string, date: ISODate, amount: Cents) => void
+  skipCharge: (id: string, date: ISODate) => void
+
   replaceAll: (data: FinanceData) => void
   resetAll: () => void
 }
@@ -55,7 +75,26 @@ export const emptyData: FinanceData = {
   goals: [],
   contributions: [],
   planned: [],
+  recurring: [],
   settings: { theme: 'system' },
+}
+
+/** Completa datos de versiones anteriores con lo que les falte. */
+export function normalizeData(data: Partial<FinanceData>): FinanceData {
+  return { ...emptyData, ...data }
+}
+
+function chargeTransaction(r: RecurringExpense, date: ISODate, amount = r.amount): Transaction {
+  return {
+    id: chargeId(r.id, date),
+    type: 'expense',
+    amount,
+    categoryId: r.categoryId,
+    note: r.name,
+    date,
+    createdAt: new Date().toISOString(),
+    recurringId: r.id,
+  }
 }
 
 const now = () => new Date().toISOString()
@@ -204,8 +243,110 @@ export const useFinanceStore = create<FinanceState>()(
         })
       },
 
+      addRecurring: (input) => {
+        const id = createId()
+        set((s) => ({
+          recurring: [
+            ...s.recurring,
+            { ...input, id, createdAt: now(), pausedAt: null, lastProcessed: null },
+          ],
+        }))
+        get().processRecurring()
+        return id
+      },
+
+      updateRecurring: (id, input) => {
+        set((s) => ({
+          recurring: s.recurring.map((r) => {
+            if (r.id !== id) return r
+            const rescheduled = r.anchorDate !== input.anchorDate || r.frequency !== input.frequency
+            return {
+              ...r,
+              ...input,
+              lastProcessed: rescheduled ? dayBefore(input.anchorDate) : r.lastProcessed,
+            }
+          }),
+        }))
+        get().processRecurring()
+      },
+
+      deleteRecurring: (id) => {
+        set((s) => ({
+          recurring: s.recurring.filter((r) => r.id !== id),
+          transactions: s.transactions.map((t) =>
+            t.recurringId === id ? { ...t, recurringId: null } : t,
+          ),
+        }))
+      },
+
+      pauseRecurring: (id) => {
+        set((s) => ({
+          recurring: s.recurring.map((r) => (r.id === id ? { ...r, pausedAt: today() } : r)),
+        }))
+      },
+
+      resumeRecurring: (id) => {
+        const yesterday = dayBefore(today())
+        set((s) => ({
+          recurring: s.recurring.map((r) =>
+            r.id === id
+              ? {
+                  ...r,
+                  pausedAt: null,
+                  lastProcessed:
+                    r.lastProcessed && r.lastProcessed > yesterday ? r.lastProcessed : yesterday,
+                }
+              : r,
+          ),
+        }))
+        get().processRecurring()
+      },
+
+      processRecurring: (day = today()) => {
+        const state = get()
+        const existing = new Set(state.transactions.map((t) => t.id))
+        const added: Transaction[] = []
+        const recurring = state.recurring.map((r) => {
+          if (!r.autoAdd) return r
+          const due = dueOccurrences(r, day)
+          if (due.length === 0) return r
+          for (const date of due) {
+            const tx = chargeTransaction(r, date)
+            if (!existing.has(tx.id)) {
+              existing.add(tx.id)
+              added.push(tx)
+            }
+          }
+          return { ...r, lastProcessed: due.at(-1) ?? r.lastProcessed }
+        })
+        const changed = recurring.some((r, i) => r !== state.recurring[i])
+        if (changed) set({ recurring, transactions: [...state.transactions, ...added] })
+        return added
+      },
+
+      confirmCharge: (id, date, amount) => {
+        const state = get()
+        const r = state.recurring.find((item) => item.id === id)
+        if (!r) return
+        const tx = chargeTransaction(r, date, amount)
+        set({
+          transactions: state.transactions.some((t) => t.id === tx.id)
+            ? state.transactions
+            : [...state.transactions, tx],
+          recurring: state.recurring.map((item) =>
+            item.id === id ? { ...item, lastProcessed: date } : item,
+          ),
+        })
+      },
+
+      skipCharge: (id, date) => {
+        set((s) => ({
+          recurring: s.recurring.map((r) => (r.id === id ? { ...r, lastProcessed: date } : r)),
+        }))
+      },
+
       replaceAll: (data) => {
-        set({ ...data })
+        set(normalizeData(data))
       },
 
       resetAll: () => {
@@ -216,16 +357,26 @@ export const useFinanceStore = create<FinanceState>()(
       name: STORAGE_KEY,
       version: STORAGE_VERSION,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ profile, transactions, goals, contributions, planned, settings }) => ({
+      partialize: ({
         profile,
         transactions,
         goals,
         contributions,
         planned,
+        recurring,
+        settings,
+      }) => ({
+        profile,
+        transactions,
+        goals,
+        contributions,
+        planned,
+        recurring,
         settings,
       }),
       // Cuando cambie el formato de los datos, se sube STORAGE_VERSION y se migra aquí.
-      migrate: (persisted) => persisted as FinanceData,
+      // v2: gastos recurrentes.
+      migrate: (persisted) => normalizeData(persisted as Partial<FinanceData>),
     },
   ),
 )
@@ -237,6 +388,7 @@ export function selectData(s: FinanceState): FinanceData {
     goals: s.goals,
     contributions: s.contributions,
     planned: s.planned,
+    recurring: s.recurring,
     settings: s.settings,
   }
 }

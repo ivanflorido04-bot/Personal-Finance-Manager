@@ -7,6 +7,7 @@ import { GoalDetailPage } from '@/pages/GoalDetailPage'
 import { GoalsPage } from '@/pages/GoalsPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { PlannedPage } from '@/pages/PlannedPage'
+import { RecurringDetailPage } from '@/pages/RecurringDetailPage'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { TransactionsPage } from '@/pages/TransactionsPage'
 
@@ -23,6 +24,7 @@ export const routes: RouteObject[] = [
       { path: 'objetivos', element: <GoalsPage /> },
       { path: 'objetivos/:id', element: <GoalDetailPage /> },
       { path: 'planes', element: <PlannedPage /> },
+      { path: 'planes/recurrentes/:id', element: <RecurringDetailPage /> },
       {
         path: 'estadisticas',
         element: (

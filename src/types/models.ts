@@ -27,6 +27,29 @@ export interface Transaction {
   note: string
   date: ISODate
   createdAt: string
+  /** Si lo apuntó un gasto recurrente, cuál. */
+  recurringId?: string | null
+}
+
+export type RecurringFrequency = 'weekly' | 'monthly' | 'yearly'
+
+/** Gasto que se repite: suscripciones, abonos, cuotas… */
+export interface RecurringExpense {
+  id: string
+  name: string
+  amount: Cents
+  categoryId: string
+  frequency: RecurringFrequency
+  /** Primer cobro: marca el día de la semana, del mes o del año en que se repite. */
+  anchorDate: ISODate
+  /** Días de antelación del aviso (0 = sin aviso). */
+  reminderDays: 0 | 1 | 3
+  /** Se apunta solo como gasto el día del cobro; si no, se pide confirmación. */
+  autoAdd: boolean
+  pausedAt: ISODate | null
+  /** Último cobro ya apuntado u omitido. */
+  lastProcessed: ISODate | null
+  createdAt: string
 }
 
 export interface Goal {
@@ -82,5 +105,6 @@ export interface FinanceData {
   goals: Goal[]
   contributions: Contribution[]
   planned: PlannedPurchase[]
+  recurring: RecurringExpense[]
   settings: Settings
 }

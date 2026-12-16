@@ -9,7 +9,9 @@ import {
   profileToRow,
   rowToContribution,
   rowToGoal,
+  recurringToRow,
   rowToPlanned,
+  rowToRecurring,
   rowToProfile,
   rowToTransaction,
   transactionToRow,
@@ -20,6 +22,7 @@ const TABLES = {
   transactions: 'pfm_transactions',
   contributions: 'pfm_contributions',
   planned: 'pfm_planned',
+  recurring: 'pfm_recurring',
 } as const
 
 const PAGE = 1000
@@ -64,12 +67,13 @@ async function fetchAll<T extends keyof typeof TABLES>(key: T) {
 
 /** Descarga todos los datos del usuario (las políticas RLS filtran por él). */
 export async function fetchRemote(userId: string): Promise<FinanceData> {
-  const [profileRes, goals, transactions, contributions, planned] = await Promise.all([
+  const [profileRes, goals, transactions, contributions, planned, recurring] = await Promise.all([
     supabase.from('pfm_profiles').select('*').eq('user_id', userId).maybeSingle(),
     fetchAll('goals'),
     fetchAll('transactions'),
     fetchAll('contributions'),
     fetchAll('planned'),
+    fetchAll('recurring'),
   ])
   check(profileRes.error)
   const profile = profileRes.data ? rowToProfile(profileRes.data) : null
@@ -81,6 +85,7 @@ export async function fetchRemote(userId: string): Promise<FinanceData> {
     transactions: transactions.map((r) => rowToTransaction(r)),
     contributions: contributions.map((r) => rowToContribution(r)),
     planned: planned.map((r) => rowToPlanned(r)),
+    recurring: recurring.map((r) => rowToRecurring(r)),
   }
 }
 
@@ -107,6 +112,15 @@ export async function applyOps(ops: SyncOps, data: FinanceData, userId: string) 
 
   if (ops.upserts.goals.length) {
     check((await supabase.from('pfm_goals').upsert(toRow.goals(ops.upserts.goals))).error)
+  }
+  if (ops.upserts.recurring.length) {
+    check(
+      (
+        await supabase
+          .from('pfm_recurring')
+          .upsert(ops.upserts.recurring.map((r) => recurringToRow(r, userId)))
+      ).error,
+    )
   }
   if (ops.upserts.transactions.length) {
     check(

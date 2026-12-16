@@ -71,3 +71,34 @@ describe('mappers', () => {
     expect(theme).toBe('system')
   })
 })
+
+describe('mappers de gastos recurrentes', () => {
+  it('ida y vuelta, y el vínculo de los movimientos', async () => {
+    const { recurringToRow, rowToRecurring } = await import('./mappers')
+    const r = {
+      id: 'r',
+      name: 'Spotify',
+      amount: 1099,
+      categoryId: 'subscriptions',
+      frequency: 'monthly' as const,
+      anchorDate: '2026-12-20',
+      reminderDays: 1 as const,
+      autoAdd: true,
+      pausedAt: null,
+      lastProcessed: '2026-11-20',
+      createdAt: '2026-11-01T10:00:00.000Z',
+    }
+    expect(rowToRecurring({ ...recurringToRow(r, 'u'), updated_at: '' })).toEqual(r)
+    const t: Transaction = {
+      id: 't',
+      type: 'expense',
+      amount: 1099,
+      categoryId: 'subscriptions',
+      note: 'Spotify',
+      date: '2026-11-20',
+      createdAt: '2026-11-20T08:00:00.000Z',
+      recurringId: 'r',
+    }
+    expect(rowToTransaction({ ...transactionToRow(t, 'u'), updated_at: '' })).toEqual(t)
+  })
+})

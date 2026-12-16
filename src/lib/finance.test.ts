@@ -188,6 +188,12 @@ describe('getFreeToSpend', () => {
       30,
       now,
     )
-    expect(result).toEqual({ free: 42000, reserved: 8000, upcomingCount: 1 })
+    expect(result).toEqual({
+      free: 42000,
+      reserved: 8000,
+      reservedFixed: 0,
+      upcomingCount: 1,
+      fixedCount: 0,
+    })
   })
 })

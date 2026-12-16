@@ -44,6 +44,21 @@ export type TransactionRow = Timestamps &
     category_id: string
     note: string
     date: string
+    recurring_id: string | null
+  }
+
+export type RecurringRow = Timestamps &
+  Owned & {
+    id: string
+    name: string
+    amount: number
+    category_id: string
+    frequency: string
+    anchor_date: string
+    reminder_days: number
+    auto_add: boolean
+    paused_at: string | null
+    last_processed: string | null
   }
 
 export type ContributionRow = Timestamps &
@@ -78,6 +93,7 @@ export type Database = {
       pfm_transactions: TableDef<TransactionRow, InsertOf<TransactionRow>>
       pfm_contributions: TableDef<ContributionRow, InsertOf<ContributionRow>>
       pfm_planned: TableDef<PlannedRow, InsertOf<PlannedRow>>
+      pfm_recurring: TableDef<RecurringRow, InsertOf<RecurringRow>>
     }
     Views: Record<never, never>
     Functions: Record<never, never>
