@@ -1,17 +1,32 @@
-import { RouterProvider } from 'react-router'
+import { useEffect } from 'react'
 
-import { router } from '@/app/router'
 import { SmoothCaret, Toaster } from '@/components/ui'
-import { OnboardingScreen } from '@/features/onboarding'
+import {
+  AuthScreen,
+  initAuth,
+  ResetPasswordScreen,
+  SplashScreen,
+  useAuthStore,
+} from '@/features/auth'
 import { useApplyTheme } from '@/hooks/useTheme'
-import { useFinanceStore } from '@/store'
+
+import { SignedInApp } from './SignedInApp'
 
 export function App() {
   useApplyTheme()
-  const onboarded = useFinanceStore((s) => s.profile !== null)
+  useEffect(() => {
+    initAuth()
+  }, [])
+
+  const status = useAuthStore((s) => s.status)
+  const userId = useAuthStore((s) => s.user?.id)
+
   return (
     <>
-      {onboarded ? <RouterProvider router={router} /> : <OnboardingScreen />}
+      {status === 'loading' && <SplashScreen />}
+      {status === 'signedOut' && <AuthScreen />}
+      {status === 'recovery' && <ResetPasswordScreen />}
+      {status === 'signedIn' && userId && <SignedInApp key={userId} userId={userId} />}
       <Toaster />
       <SmoothCaret />
     </>

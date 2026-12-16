@@ -41,6 +41,14 @@ export default defineConfig([
     },
   },
   {
+    // Tipos generados a partir del esquema de Supabase: se respeta su formato.
+    files: ['src/lib/database.types.ts'],
+    rules: {
+      '@typescript-eslint/consistent-type-definitions': 'off',
+      '@typescript-eslint/no-generated-empty-object-type': 'off',
+    },
+  },
+  {
     // Las rutas no son componentes: no aplica la regla de Fast Refresh.
     files: ['src/app/routes.tsx'],
     rules: { 'react-refresh/only-export-components': 'off' },

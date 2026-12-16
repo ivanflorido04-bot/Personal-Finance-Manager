@@ -1,4 +1,4 @@
-import { Download, Moon, Palette, Trash2, Upload, User } from 'lucide-react'
+import { Cloud, Download, LogOut, Mail, Moon, Palette, Trash2, Upload, User } from 'lucide-react'
 import { useRef, useState } from 'react'
 
 import { PageHeader } from '@/components/layout'
@@ -11,10 +11,19 @@ import {
   Stagger,
   StaggerItem,
 } from '@/components/ui'
+import { signOut, useAuthStore } from '@/features/auth'
 import { ProfileSheet } from '@/features/settings'
+import { useSyncStore, type SyncStatus } from '@/services/sync'
 import { exportBackup, parseBackup } from '@/services/backup'
 import { selectData, useFinanceStore } from '@/store'
 import { type FinanceData, type ThemePreference } from '@/types/models'
+
+const syncLabels: Record<SyncStatus, { text: string; className: string }> = {
+  idle: { text: 'Al día', className: 'text-green' },
+  syncing: { text: 'Guardando…', className: 'text-label-2' },
+  offline: { text: 'Sin conexión, se guardará al volver', className: 'text-orange' },
+  error: { text: 'No se ha podido guardar, reintentando', className: 'text-red' },
+}
 
 function GroupTitle({ children }: { children: string }) {
   return <h2 className="mb-2 px-1 overline">{children}</h2>
@@ -31,6 +40,9 @@ export function SettingsPage() {
   const [editingName, setEditingName] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
   const [pendingImport, setPendingImport] = useState<FinanceData | null>(null)
+  const email = useAuthStore((s) => s.user?.email)
+  const syncStatus = useSyncStore((s) => s.status)
+  const [confirmSignOut, setConfirmSignOut] = useState(false)
   const [message, setMessage] = useState<{ tone: 'error' | 'ok'; text: string } | null>(null)
 
   const onFile = async (file: File | undefined) => {
@@ -61,6 +73,39 @@ export function SettingsPage() {
               }}
             />
           </ListGroup>
+        </StaggerItem>
+
+        <StaggerItem as="section">
+          <GroupTitle>Cuenta</GroupTitle>
+          <ListGroup>
+            <ListRow
+              leading={<IconTile icon={Mail} color="accent" size="sm" solid />}
+              title="Email"
+              trailing={<span className="text-label-2">{email}</span>}
+            />
+            <ListRow
+              leading={<IconTile icon={Cloud} color="teal" size="sm" solid />}
+              title="Sincronización"
+              trailing={
+                <span className={syncLabels[syncStatus].className}>
+                  {syncLabels[syncStatus].text}
+                </span>
+              }
+            />
+            <ListRow
+              leading={<IconTile icon={LogOut} color="gray" size="sm" solid />}
+              title="Cerrar sesión"
+              onClick={() =>
+                void signOut().then((done) => {
+                  if (!done) setConfirmSignOut(true)
+                })
+              }
+            />
+          </ListGroup>
+          <p className="mt-2.5 px-1 text-footnote text-pretty text-label-2">
+            Tus datos se guardan en tu cuenta y se sincronizan entre todos los dispositivos en los
+            que inicies sesión.
+          </p>
         </StaggerItem>
 
         <StaggerItem as="section">
@@ -133,8 +178,8 @@ export function SettingsPage() {
             </p>
           )}
           <p className="mt-2.5 px-1 text-footnote text-pretty text-label-2">
-            Tus datos se guardan solo en este navegador. Exporta una copia de vez en cuando para no
-            perderlos o para pasarlos a otro dispositivo.
+            La copia de seguridad es un archivo con todos tus datos, por si quieres guardarlos
+            aparte.
           </p>
         </StaggerItem>
       </div>
@@ -144,9 +189,17 @@ export function SettingsPage() {
         open={confirmReset}
         onOpenChange={setConfirmReset}
         title="¿Borrar todos los datos?"
-        description="Se eliminarán tus movimientos, objetivos y planes de este navegador. No se puede deshacer."
+        description="Se eliminarán tus movimientos, objetivos y planes de tu cuenta, en todos tus dispositivos. No se puede deshacer."
         confirmLabel="Borrar todo"
         onConfirm={resetAll}
+      />
+      <ConfirmSheet
+        open={confirmSignOut}
+        onOpenChange={setConfirmSignOut}
+        title="Hay cambios sin guardar"
+        description="No hay conexión y algunos cambios aún no han llegado a tu cuenta. Si cierras sesión ahora, se perderán."
+        confirmLabel="Cerrar sesión igualmente"
+        onConfirm={() => void signOut({ force: true })}
       />
       <ConfirmSheet
         open={pendingImport !== null}

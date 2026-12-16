@@ -55,7 +55,8 @@ export function OnboardingScreen() {
             Tu dinero, claro y sencillo
           </h1>
           <p className="mt-3 text-[17px] text-pretty text-label-2">
-            Empieza con lo que tienes hoy. Todo se guarda solo en este dispositivo.
+            Empieza con lo que tienes hoy. Se guardará en tu cuenta y lo verás en todos tus
+            dispositivos.
           </p>
         </StaggerItem>
 
