@@ -30,7 +30,7 @@ export function SplashScreen({ failed = false, onRetry, onSignOut }: SplashScree
               }
         }
       >
-        <BrandMark className="size-16 rounded-[18px] [&_svg]:size-8" />
+        <BrandMark className="size-16 rounded-[18px]" />
       </motion.div>
       <span className="sr-only" role="status">
         {failed ? 'No se han podido cargar tus datos' : 'Cargando'}

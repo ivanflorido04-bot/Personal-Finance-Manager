@@ -195,7 +195,7 @@ export function Sidebar() {
         {/* Fila de cabecera: el botón de menú (fijo) ocupa el hueco de la izquierda. */}
         <div className="relative flex h-10 items-center gap-3 pl-[54px]">
           <motion.span variants={reduce ? itemVariantsReduced : brandVariants}>
-            <BrandMark className="size-[30px] rounded-[9px] ring-1 ring-black/5 dark:ring-white/10 [&_svg]:size-[15px]" />
+            <BrandMark className="size-[30px] rounded-[9px] ring-1 ring-black/5 dark:ring-white/10" />
           </motion.span>
           <motion.div variants={item} className="flex min-w-0 flex-col leading-none">
             <p className="text-[15px] font-semibold tracking-[-0.022em] text-label">{APP_NAME}</p>
