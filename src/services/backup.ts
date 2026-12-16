@@ -1,9 +1,11 @@
 import { backupSchema, STORAGE_VERSION } from '@/store'
+import { APP_NAME } from '@/lib/brand'
 import { type FinanceData } from '@/types/models'
 
 /** Descarga un archivo JSON con todos los datos. */
 export function exportBackup(data: FinanceData) {
   const payload = {
+    // Identificador interno del formato: se mantiene para poder importar copias antiguas.
     app: 'personal-finance-manager',
     version: STORAGE_VERSION,
     exportedAt: new Date().toISOString(),
@@ -13,7 +15,7 @@ export function exportBackup(data: FinanceData) {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = `finanzas-copia-${new Date().toISOString().slice(0, 10)}.json`
+  link.download = `${APP_NAME.toLowerCase()}-copia-${new Date().toISOString().slice(0, 10)}.json`
   link.click()
   URL.revokeObjectURL(url)
 }

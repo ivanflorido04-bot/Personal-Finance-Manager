@@ -1,4 +1,6 @@
-# Personal Finance Manager
+# Velto
+
+La app se llama **Velto** (el repositorio y las tablas `pfm_` de Supabase conservan el nombre antiguo; no se renombran para no perder datos).
 
 ## Selectores: siempre Liquid Glass
 

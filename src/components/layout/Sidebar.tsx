@@ -2,6 +2,7 @@ import { motion, stagger, useReducedMotion, type Variants } from 'motion/react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
 
 import { GlassCapsule } from '@/components/ui'
+import { APP_NAME } from '@/lib/brand'
 import { cn } from '@/lib/cn'
 import { sidebarClose, sidebarOpen } from '@/lib/motion'
 import { useFinanceStore } from '@/store'
@@ -197,7 +198,7 @@ export function Sidebar() {
             <BrandMark className="size-[30px] rounded-[9px] ring-1 ring-black/5 dark:ring-white/10 [&_svg]:size-[15px]" />
           </motion.span>
           <motion.div variants={item} className="flex min-w-0 flex-col leading-none">
-            <p className="text-[15px] font-semibold tracking-[-0.022em] text-label">Finanzas</p>
+            <p className="text-[15px] font-semibold tracking-[-0.022em] text-label">{APP_NAME}</p>
             <p className="mt-[3px] text-[11px] font-medium tracking-[-0.005em] text-label-3">
               Personal
             </p>

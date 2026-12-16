@@ -1,6 +1,6 @@
-# Personal Finance Manager
+# Velto
 
-Aplicación web de finanzas personales con **React 19**, **TypeScript**, **Vite 8** y **Tailwind CSS 4**.
+Velto es una aplicación web de finanzas personales con **React 19**, **TypeScript**, **Vite 8** y **Tailwind CSS 4**.
 
 ## Requisitos
 
