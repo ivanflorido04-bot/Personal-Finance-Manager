@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { migrateOperation } from '@/lib/portfolio'
+import { migrateInvestment, migrateOperation } from '@/lib/portfolio'
 import { type FinanceData } from '@/types/models'
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -88,15 +88,24 @@ export const financeDataSchema = z.object({
     .default([]),
   investments: z
     .array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        symbol: z.string(),
-        type: z.enum(['etf', 'stock', 'fund', 'crypto']),
-        price: cents.nonnegative().nullable(),
-        priceDate: isoDate.nullable(),
-        createdAt: z.string(),
-      }),
+      z
+        .object({
+          id: z.string(),
+          name: z.string(),
+          symbol: z.string(),
+          type: z.enum(['etf', 'stock', 'fund', 'crypto']),
+          price: cents.nonnegative().nullable(),
+          priceDate: isoDate.nullable(),
+          isin: z.string().optional(),
+          broker: z.string().optional(),
+          exchange: z.string().optional(),
+          sector: z.string().optional(),
+          country: z.string().optional(),
+          notes: z.string().optional(),
+          targetShare: z.number().min(0).max(100).nullable().optional(),
+          createdAt: z.string(),
+        })
+        .transform(migrateInvestment),
     )
     .default([]),
   operations: z
@@ -113,10 +122,35 @@ export const financeDataSchema = z.object({
           source: z.enum(['available', 'broker', 'external']).optional(),
           // Copias anteriores a la v4.
           affectsBalance: z.boolean().optional(),
+          tax: cents.nonnegative().optional(),
           note: z.string(),
           createdAt: z.string(),
         })
         .transform(migrateOperation),
+    )
+    .default([]),
+  prices: z
+    .array(
+      z.object({
+        id: z.string(),
+        investmentId: z.string(),
+        date: isoDate,
+        price: cents.nonnegative(),
+      }),
+    )
+    .default([]),
+  plans: z
+    .array(
+      z.object({
+        id: z.string(),
+        investmentId: z.string(),
+        amount: cents.positive(),
+        frequency: z.enum(['weekly', 'monthly', 'yearly']),
+        anchorDate: isoDate,
+        lastProcessed: isoDate.nullable(),
+        pausedAt: isoDate.nullable(),
+        createdAt: z.string(),
+      }),
     )
     .default([]),
   settings: z.object({ theme: z.enum(['system', 'light', 'dark']) }),

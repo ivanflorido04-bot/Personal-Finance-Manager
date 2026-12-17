@@ -2,6 +2,8 @@ import {
   type ContributionRow,
   type GoalRow,
   type InvestmentOperationRow,
+  type InvestmentPlanRow,
+  type InvestmentPriceRow,
   type InvestmentRow,
   type PlannedRow,
   type ProfileRow,
@@ -14,6 +16,8 @@ import {
   type Goal,
   type Investment,
   type InvestmentOperation,
+  type InvestmentPlan,
+  type InvestmentPrice,
   type PlannedPurchase,
   type Profile,
   type RecurringExpense,
@@ -92,6 +96,13 @@ export const investmentToRow = (i: Investment, userId: string): Insert<Investmen
   type: i.type,
   price: i.price,
   price_date: i.priceDate,
+  isin: i.isin,
+  broker: i.broker,
+  exchange: i.exchange,
+  sector: i.sector,
+  country: i.country,
+  notes: i.notes,
+  target_share: i.targetShare,
   created_at: i.createdAt,
 })
 
@@ -105,6 +116,13 @@ export const rowToInvestment = (r: InvestmentRow): Investment => ({
   type: assetType(r.type),
   price: r.price,
   priceDate: r.price_date,
+  isin: r.isin,
+  broker: r.broker,
+  exchange: r.exchange,
+  sector: r.sector,
+  country: r.country,
+  notes: r.notes,
+  targetShare: r.target_share === null ? null : Number(r.target_share),
   createdAt: toISO(r.created_at),
 })
 
@@ -120,6 +138,7 @@ export const operationToRow = (
   quantity: o.quantity,
   amount: o.amount,
   fee: o.fee,
+  tax: o.tax,
   // Se mantiene para versiones anteriores de la app.
   affects_balance: o.source === 'available',
   source: o.source,
@@ -144,8 +163,48 @@ export const rowToOperation = (r: InvestmentOperationRow): InvestmentOperation =
   quantity: Number(r.quantity),
   amount: r.amount,
   fee: r.fee,
+  tax: r.tax,
   source: moneySource(r.source),
   note: r.note,
+  createdAt: toISO(r.created_at),
+})
+
+export const priceToRow = (p: InvestmentPrice, userId: string): Insert<InvestmentPriceRow> => ({
+  id: p.id,
+  user_id: userId,
+  investment_id: p.investmentId,
+  date: p.date,
+  price: p.price,
+  created_at: new Date().toISOString(),
+})
+
+export const rowToPrice = (r: InvestmentPriceRow): InvestmentPrice => ({
+  id: r.id,
+  investmentId: r.investment_id,
+  date: r.date,
+  price: r.price,
+})
+
+export const planToRow = (p: InvestmentPlan, userId: string): Insert<InvestmentPlanRow> => ({
+  id: p.id,
+  user_id: userId,
+  investment_id: p.investmentId,
+  amount: p.amount,
+  frequency: p.frequency,
+  anchor_date: p.anchorDate,
+  last_processed: p.lastProcessed,
+  paused_at: p.pausedAt,
+  created_at: p.createdAt,
+})
+
+export const rowToPlan = (r: InvestmentPlanRow): InvestmentPlan => ({
+  id: r.id,
+  investmentId: r.investment_id,
+  amount: r.amount,
+  frequency: r.frequency === 'weekly' || r.frequency === 'yearly' ? r.frequency : 'monthly',
+  anchorDate: r.anchor_date,
+  lastProcessed: r.last_processed,
+  pausedAt: r.paused_at,
   createdAt: toISO(r.created_at),
 })
 

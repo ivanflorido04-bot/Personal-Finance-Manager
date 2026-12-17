@@ -55,6 +55,33 @@ export type InvestmentRow = Timestamps &
     type: string
     price: number | null
     price_date: string | null
+    isin: string
+    broker: string
+    exchange: string
+    sector: string
+    country: string
+    notes: string
+    /** `numeric`: llega como número o como texto. */
+    target_share: number | string | null
+  }
+
+export type InvestmentPriceRow = Timestamps &
+  Owned & {
+    id: string
+    investment_id: string
+    date: string
+    price: number
+  }
+
+export type InvestmentPlanRow = Timestamps &
+  Owned & {
+    id: string
+    investment_id: string
+    amount: number
+    frequency: string
+    anchor_date: string
+    last_processed: string | null
+    paused_at: string | null
   }
 
 export type InvestmentOperationRow = Timestamps &
@@ -67,6 +94,7 @@ export type InvestmentOperationRow = Timestamps &
     quantity: number | string
     amount: number
     fee: number
+    tax: number
     affects_balance: boolean
     source: string
     note: string
@@ -121,6 +149,8 @@ export type Database = {
       pfm_recurring: TableDef<RecurringRow, InsertOf<RecurringRow>>
       pfm_investments: TableDef<InvestmentRow, InsertOf<InvestmentRow>>
       pfm_investment_ops: TableDef<InvestmentOperationRow, InsertOf<InvestmentOperationRow>>
+      pfm_investment_prices: TableDef<InvestmentPriceRow, InsertOf<InvestmentPriceRow>>
+      pfm_investment_plans: TableDef<InvestmentPlanRow, InsertOf<InvestmentPlanRow>>
     }
     Views: Record<never, never>
     Functions: Record<never, never>

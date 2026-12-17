@@ -5,7 +5,7 @@ import { INITIAL_BALANCE_CATEGORY } from '@/features/transactions/categories'
 import { today, type ISODate } from '@/lib/dates'
 import { getSavedByGoal } from '@/lib/finance'
 import { createId } from '@/lib/id'
-import { migrateOperation } from '@/lib/portfolio'
+import { migrateInvestment, migrateOperation } from '@/lib/portfolio'
 import { chargeId, dayBefore, dueOccurrences } from '@/lib/recurring'
 import { type Cents } from '@/lib/money'
 import {
@@ -13,6 +13,7 @@ import {
   type Goal,
   type Investment,
   type InvestmentOperation,
+  type InvestmentPlan,
   type PlannedPurchase,
   type RecurringExpense,
   type ThemePreference,
@@ -20,12 +21,16 @@ import {
 } from '@/types/models'
 
 export const STORAGE_KEY = 'pfm-data'
-export const STORAGE_VERSION = 4
+export const STORAGE_VERSION = 5
 
 export type TransactionInput = Omit<Transaction, 'id' | 'createdAt'>
 export type GoalInput = Omit<Goal, 'id' | 'createdAt'>
 export type PlannedInput = Omit<PlannedPurchase, 'id' | 'createdAt' | 'status' | 'doneAt'>
 export type InvestmentInput = Omit<Investment, 'id' | 'createdAt' | 'price' | 'priceDate'>
+/** Al crearla basta con nombre, ticker y tipo; la ficha se rellena después. */
+export type NewInvestmentInput = Pick<Investment, 'name' | 'symbol' | 'type'> &
+  Partial<InvestmentInput>
+export type PlanInput = Omit<InvestmentPlan, 'id' | 'createdAt' | 'lastProcessed' | 'pausedAt'>
 export type OperationInput = Omit<InvestmentOperation, 'id' | 'createdAt'>
 export type RecurringInput = Omit<
   RecurringExpense,
@@ -68,14 +73,24 @@ interface Actions {
   confirmCharge: (id: string, date: ISODate, amount: Cents) => void
   skipCharge: (id: string, date: ISODate) => void
 
-  addInvestment: (input: InvestmentInput) => string
-  updateInvestment: (id: string, input: InvestmentInput) => void
+  addInvestment: (input: NewInvestmentInput) => string
+  updateInvestment: (id: string, input: Partial<InvestmentInput>) => void
   /** Borra la inversión y todas sus operaciones. */
   deleteInvestment: (id: string) => void
+  /** Apunta el precio de un día (uno por día: si ya había, lo sustituye). */
   setInvestmentPrice: (id: string, price: Cents, date?: ISODate) => void
+  deletePrice: (id: string) => void
   addOperation: (input: OperationInput) => string
   updateOperation: (id: string, input: OperationInput) => void
   deleteOperation: (id: string) => void
+
+  addPlan: (input: PlanInput) => string
+  /** Al cambiar la fecha, empieza a contar desde la nueva. */
+  updatePlan: (id: string, input: PlanInput) => void
+  deletePlan: (id: string) => void
+  setPlanPaused: (id: string, paused: boolean) => void
+  /** Marca una aportación como apuntada u omitida. */
+  markPlanProcessed: (id: string, date: ISODate) => void
 
   replaceAll: (data: FinanceData) => void
   resetAll: () => void
@@ -92,13 +107,19 @@ export const emptyData: FinanceData = {
   recurring: [],
   investments: [],
   operations: [],
+  prices: [],
+  plans: [],
   settings: { theme: 'system' },
 }
 
 /** Completa datos de versiones anteriores con lo que les falte. */
 export function normalizeData(data: Partial<FinanceData>): FinanceData {
   const merged = { ...emptyData, ...data }
-  return { ...merged, operations: merged.operations.map(migrateOperation) }
+  return {
+    ...merged,
+    investments: merged.investments.map(migrateInvestment),
+    operations: merged.operations.map(migrateOperation),
+  }
 }
 
 function chargeTransaction(r: RecurringExpense, date: ISODate, amount = r.amount): Transaction {
@@ -367,7 +388,7 @@ export const useFinanceStore = create<FinanceState>()(
         set((s) => ({
           investments: [
             ...s.investments,
-            { ...input, id, price: null, priceDate: null, createdAt: now() },
+            migrateInvestment({ ...input, id, price: null, priceDate: null, createdAt: now() }),
           ],
         }))
         return id
@@ -383,15 +404,47 @@ export const useFinanceStore = create<FinanceState>()(
         set((s) => ({
           investments: s.investments.filter((i) => i.id !== id),
           operations: s.operations.filter((o) => o.investmentId !== id),
+          prices: s.prices.filter((p) => p.investmentId !== id),
+          plans: s.plans.filter((p) => p.investmentId !== id),
         }))
       },
 
       setInvestmentPrice: (id, price, date = today()) => {
-        set((s) => ({
-          investments: s.investments.map((i) =>
-            i.id === id ? { ...i, price, priceDate: date } : i,
-          ),
-        }))
+        set((s) => {
+          // Uno por inversión y día: si ya había, se reutiliza su id (también entre dispositivos).
+          const existing = s.prices.find((p) => p.investmentId === id && p.date === date)
+          const entry = { id: existing?.id ?? chargeId(id, date), investmentId: id, date, price }
+          return {
+            prices: existing
+              ? s.prices.map((p) => (p.id === existing.id ? entry : p))
+              : [...s.prices, entry],
+            // El precio actual es siempre el más reciente.
+            investments: s.investments.map((i) =>
+              i.id === id && (i.priceDate === null || date >= i.priceDate)
+                ? { ...i, price, priceDate: date }
+                : i,
+            ),
+          }
+        })
+      },
+
+      deletePrice: (id) => {
+        set((s) => {
+          const removed = s.prices.find((p) => p.id === id)
+          const prices = s.prices.filter((p) => p.id !== id)
+          if (!removed) return { prices }
+          const latest = prices
+            .filter((p) => p.investmentId === removed.investmentId)
+            .sort((a, b) => b.date.localeCompare(a.date))[0]
+          return {
+            prices,
+            investments: s.investments.map((i) =>
+              i.id === removed.investmentId && i.priceDate === removed.date
+                ? { ...i, price: latest?.price ?? null, priceDate: latest?.date ?? null }
+                : i,
+            ),
+          }
+        })
       },
 
       addOperation: (input) => {
@@ -408,6 +461,59 @@ export const useFinanceStore = create<FinanceState>()(
 
       deleteOperation: (id) => {
         set((s) => ({ operations: s.operations.filter((o) => o.id !== id) }))
+      },
+
+      addPlan: (input) => {
+        const id = createId()
+        set((s) => ({
+          plans: [
+            ...s.plans,
+            { ...input, id, lastProcessed: null, pausedAt: null, createdAt: now() },
+          ],
+        }))
+        return id
+      },
+
+      updatePlan: (id, input) => {
+        set((s) => ({
+          plans: s.plans.map((p) =>
+            p.id === id
+              ? {
+                  ...p,
+                  ...input,
+                  lastProcessed:
+                    input.anchorDate !== p.anchorDate || input.frequency !== p.frequency
+                      ? null
+                      : p.lastProcessed,
+                }
+              : p,
+          ),
+        }))
+      },
+
+      deletePlan: (id) => {
+        set((s) => ({ plans: s.plans.filter((p) => p.id !== id) }))
+      },
+
+      setPlanPaused: (id, paused) => {
+        set((s) => ({
+          plans: s.plans.map((p) => {
+            if (p.id !== id) return p
+            if (paused) return { ...p, pausedAt: today() }
+            // Al reanudar no se piden las aportaciones del tiempo en pausa.
+            return { ...p, pausedAt: null, lastProcessed: dayBefore(today()) }
+          }),
+        }))
+      },
+
+      markPlanProcessed: (id, date) => {
+        set((s) => ({
+          plans: s.plans.map((p) =>
+            p.id === id && (p.lastProcessed === null || date > p.lastProcessed)
+              ? { ...p, lastProcessed: date }
+              : p,
+          ),
+        }))
       },
 
       replaceAll: (data) => {
@@ -431,6 +537,8 @@ export const useFinanceStore = create<FinanceState>()(
         recurring,
         investments,
         operations,
+        prices,
+        plans,
         settings,
       }) => ({
         profile,
@@ -441,11 +549,14 @@ export const useFinanceStore = create<FinanceState>()(
         recurring,
         investments,
         operations,
+        prices,
+        plans,
         settings,
       }),
       // Cuando cambie el formato de los datos, se sube STORAGE_VERSION y se migra aquí.
       // v2: gastos recurrentes. v3: cartera de inversión. v4: efectivo del bróker
-      // (`source` en lugar de `affectsBalance`).
+      // (`source` en lugar de `affectsBalance`). v5: ficha, retenciones, historial de
+      // precios y aportaciones periódicas.
       migrate: (persisted) => normalizeData(persisted as Partial<FinanceData>),
     },
   ),
@@ -461,6 +572,8 @@ export function selectData(s: FinanceState): FinanceData {
     recurring: s.recurring,
     investments: s.investments,
     operations: s.operations,
+    prices: s.prices,
+    plans: s.plans,
     settings: s.settings,
   }
 }

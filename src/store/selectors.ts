@@ -36,5 +36,9 @@ export function useFreeToSpend() {
 export function usePortfolio() {
   const investments = useFinanceStore((s) => s.investments)
   const operations = useFinanceStore((s) => s.operations)
-  return useMemo(() => getPortfolio(investments, operations), [investments, operations])
+  const prices = useFinanceStore((s) => s.prices)
+  return useMemo(
+    () => getPortfolio(investments, operations, undefined, prices),
+    [investments, operations, prices],
+  )
 }

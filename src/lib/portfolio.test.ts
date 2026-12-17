@@ -4,7 +4,13 @@ import {
   cutSeries,
   formatReturn,
   getBrokerCash,
+  annualReturn,
+  contributionsByMonth,
+  dividendsByYear,
   getInvestedCash,
+  getRebalance,
+  getTaxReport,
+  xirr,
   migrateOperation,
   getPortfolio,
   getPosition,
@@ -19,6 +25,13 @@ const inv = (over: Partial<Investment> = {}): Investment => ({
   type: 'etf',
   price: null,
   priceDate: null,
+  isin: '',
+  broker: '',
+  exchange: '',
+  sector: '',
+  country: '',
+  notes: '',
+  targetShare: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   ...over,
 })
@@ -32,6 +45,7 @@ const op = (over: Partial<InvestmentOperation>): InvestmentOperation => ({
   quantity: 0,
   amount: 0,
   fee: 0,
+  tax: 0,
   source: 'available',
   note: '',
   createdAt: `2026-01-01T00:00:0${String(n % 10)}.000Z`,
@@ -180,9 +194,104 @@ describe('efectivo del bróker', () => {
 
 describe('migrateOperation', () => {
   it('convierte affectsBalance en source', () => {
-    const { source: _s, ...old } = op({})
+    const { source: _s, tax: _t, ...old } = op({})
     expect(migrateOperation({ ...old, affectsBalance: false }).source).toBe('external')
     expect(migrateOperation({ ...old, affectsBalance: true }).source).toBe('available')
     expect('affectsBalance' in migrateOperation({ ...old, affectsBalance: true })).toBe(false)
+  })
+})
+
+describe('historial de precios', () => {
+  it('usa el precio apuntado más reciente hasta cada fecha', () => {
+    const ops = [op({ date: '2026-01-10', quantity: 10, amount: 100_000 })]
+    const prices = [
+      { id: 'p1', investmentId: 'vwce', date: '2026-02-01', price: 11_000 },
+      { id: 'p2', investmentId: 'vwce', date: '2026-03-01', price: 12_000 },
+    ]
+    expect(getPosition(inv(), ops, '2026-02-15', prices).value).toBe(110_000)
+    expect(getPosition(inv(), ops, undefined, prices).value).toBe(120_000)
+    const series = getValueSeries([inv()], ops, '2026-03-10', undefined, prices)
+    expect(series.map((p) => p.value)).toEqual([100_000, 110_000, 120_000, 120_000])
+  })
+})
+
+describe('rentabilidad anual (TIR)', () => {
+  it('un 10 % en un año exacto es un 10 % anual', () => {
+    const r = xirr([
+      { date: '2025-01-01', amount: -100_000 },
+      { date: '2026-01-01', amount: 110_000 },
+    ])
+    expect(r).toBeCloseTo(0.1, 3)
+  })
+
+  it('no da cifra con menos de un mes de datos', () => {
+    expect(
+      annualReturn(
+        [op({ date: '2026-01-10', quantity: 1, amount: 10_000 })],
+        11_000,
+        '2026-01-20',
+        {
+          withCash: false,
+        },
+      ),
+    ).toBeNull()
+  })
+
+  it('cuenta lo aportado cada mes', () => {
+    const map = contributionsByMonth([
+      op({ date: '2026-01-10', quantity: 1, amount: 10_000, fee: 100 }),
+      op({ kind: 'sell', date: '2026-01-20', quantity: 1, amount: 3_000 }),
+      op({ kind: 'deposit', investmentId: null, date: '2026-02-01', amount: 5_000 }),
+      op({ date: '2026-02-02', quantity: 1, amount: 5_000, source: 'broker' }),
+    ])
+    expect(map.get('2026-01')).toBe(7_100)
+    expect(map.get('2026-02')).toBe(5_000)
+  })
+})
+
+describe('dividendos', () => {
+  it('separa bruto, retención y neto por año', () => {
+    const ops = [
+      op({ kind: 'dividend', date: '2026-03-01', amount: 1_000, tax: 190 }),
+      op({ kind: 'dividend', date: '2026-06-01', amount: 500, tax: 95, fee: 10 }),
+      op({ kind: 'dividend', date: '2025-06-01', amount: 200 }),
+    ]
+    expect(dividendsByYear(ops)[0]).toEqual({
+      year: '2026',
+      gross: 1_500,
+      tax: 285,
+      fees: 10,
+      net: 1_205,
+      count: 2,
+    })
+    expect(getPosition(inv(), ops).dividends).toBe(1_405)
+  })
+})
+
+describe('informe para la renta (FIFO)', () => {
+  it('vende primero las participaciones más antiguas', () => {
+    const ops = [
+      op({ date: '2025-01-10', quantity: 10, amount: 100_000, fee: 1_000 }),
+      op({ date: '2025-06-10', quantity: 10, amount: 150_000 }),
+      op({ kind: 'sell', date: '2026-03-01', quantity: 15, amount: 210_000, fee: 500 }),
+    ]
+    const report = getTaxReport([inv()], ops, '2026')
+    expect(report.sales).toHaveLength(1)
+    // 10 a 10.100 c/u + 5 a 15.000 c/u = 176.000
+    expect(report.sales[0]?.cost).toBe(176_000)
+    expect(report.sales[0]?.gain).toBe(209_500 - 176_000)
+    expect(getTaxReport([inv()], ops, '2025').sales).toHaveLength(0)
+  })
+})
+
+describe('rebalanceo', () => {
+  it('reparte la aportación para acercarse al objetivo sin vender', () => {
+    const a = getPosition(inv({ targetShare: 80 }), [op({ quantity: 1, amount: 60_000 })])
+    const b = getPosition(inv({ id: 'b', targetShare: 20 }), [
+      op({ investmentId: 'b', quantity: 1, amount: 40_000 }),
+    ])
+    const rows = getRebalance([a, b], 50_000)
+    // Total tras aportar: 150.000 → 120.000 / 30.000. A le faltan 60.000; B ya se pasa.
+    expect(rows.map((r) => r.buy)).toEqual([50_000, 0])
   })
 })

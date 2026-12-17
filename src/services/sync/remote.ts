@@ -7,12 +7,16 @@ import {
   goalToRow,
   investmentToRow,
   operationToRow,
+  planToRow,
+  priceToRow,
   plannedToRow,
   profileToRow,
   rowToContribution,
   rowToGoal,
   rowToInvestment,
   rowToOperation,
+  rowToPlan,
+  rowToPrice,
   recurringToRow,
   rowToPlanned,
   rowToRecurring,
@@ -29,6 +33,8 @@ const TABLES = {
   recurring: 'pfm_recurring',
   investments: 'pfm_investments',
   operations: 'pfm_investment_ops',
+  prices: 'pfm_investment_prices',
+  plans: 'pfm_investment_plans',
 } as const
 
 const PAGE = 1000
@@ -82,6 +88,8 @@ export async function fetchRemote(userId: string): Promise<FinanceData> {
     recurring,
     investments,
     operations,
+    prices,
+    plans,
   ] = await Promise.all([
     supabase.from('pfm_profiles').select('*').eq('user_id', userId).maybeSingle(),
     fetchAll('goals'),
@@ -91,6 +99,8 @@ export async function fetchRemote(userId: string): Promise<FinanceData> {
     fetchAll('recurring'),
     fetchAll('investments'),
     fetchAll('operations'),
+    fetchAll('prices'),
+    fetchAll('plans'),
   ])
   check(profileRes.error)
   const profile = profileRes.data ? rowToProfile(profileRes.data) : null
@@ -105,6 +115,8 @@ export async function fetchRemote(userId: string): Promise<FinanceData> {
     recurring: recurring.map((r) => rowToRecurring(r)),
     investments: investments.map((r) => rowToInvestment(r)),
     operations: operations.map((r) => rowToOperation(r)),
+    prices: prices.map((r) => rowToPrice(r)),
+    plans: plans.map((r) => rowToPlan(r)),
   }
 }
 
@@ -175,6 +187,25 @@ export async function applyOps(ops: SyncOps, data: FinanceData, userId: string) 
         await supabase
           .from('pfm_investment_ops')
           .upsert(ops.upserts.operations.map((o) => operationToRow(o, userId)))
+      ).error,
+    )
+  }
+
+  if (ops.upserts.prices.length) {
+    check(
+      (
+        await supabase
+          .from('pfm_investment_prices')
+          .upsert(ops.upserts.prices.map((p) => priceToRow(p, userId)))
+      ).error,
+    )
+  }
+  if (ops.upserts.plans.length) {
+    check(
+      (
+        await supabase
+          .from('pfm_investment_plans')
+          .upsert(ops.upserts.plans.map((p) => planToRow(p, userId)))
       ).error,
     )
   }

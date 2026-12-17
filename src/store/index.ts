@@ -8,6 +8,8 @@ export {
   useFinanceStore,
   type GoalInput,
   type InvestmentInput,
+  type NewInvestmentInput,
+  type PlanInput,
   type OperationInput,
   type PlannedInput,
   type RecurringInput,

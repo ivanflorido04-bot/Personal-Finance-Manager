@@ -8,6 +8,8 @@ type Collection =
   | 'planned'
   | 'investments'
   | 'operations'
+  | 'prices'
+  | 'plans'
 
 /**
  * Colecciones en el orden en que se crean: primero aquello de lo que dependen otras
@@ -21,6 +23,8 @@ export const COLLECTIONS: readonly Collection[] = [
   'planned',
   'investments',
   'operations',
+  'prices',
+  'plans',
 ]
 
 export interface SyncOps {
@@ -48,6 +52,8 @@ export function diffData(before: FinanceData, after: FinanceData): SyncOps {
       planned: [],
       investments: [],
       operations: [],
+      prices: [],
+      plans: [],
     },
     deletes: {
       goals: [],
@@ -57,6 +63,8 @@ export function diffData(before: FinanceData, after: FinanceData): SyncOps {
       planned: [],
       investments: [],
       operations: [],
+      prices: [],
+      plans: [],
     },
     profileChanged: false,
     profileDeleted: false,
@@ -113,6 +121,8 @@ export function mergeGuestData(remote: FinanceData, local: FinanceData): Finance
     recurring: merge(remote.recurring, local.recurring),
     investments: merge(remote.investments, local.investments),
     operations: merge(remote.operations, local.operations),
+    prices: merge(remote.prices, local.prices),
+    plans: merge(remote.plans, local.plans),
   }
 }
 

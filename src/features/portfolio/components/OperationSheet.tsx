@@ -20,6 +20,7 @@ import { centsToInput, formatMoney, parseMoney } from '@/lib/money'
 import {
   ASSET_LABEL,
   ASSET_TYPES,
+  DEFAULT_WITHHOLDING,
   formatQuantity,
   getBrokerCash,
   getPosition,
@@ -57,6 +58,7 @@ const schema = z
     quantity: z.string(),
     price: z.string(),
     amount: z.string(),
+    tax: z.string(),
     fee: z.string(),
     date: dateSchema.refine((d) => d <= today(), 'La fecha no puede ser futura'),
     source: z.enum(['available', 'broker', 'external']),
@@ -78,6 +80,11 @@ const schema = z
       if (price === null || price <= 0) issue('price', 'Introduce el precio')
     }
     if (v.fee.trim() !== '' && parseMoney(v.fee) === null) issue('fee', 'Comisión no válida')
+    if (v.mode === 'dividend' && v.tax.trim() !== '') {
+      const tax = parseMoney(v.tax)
+      if (tax === null) issue('tax', 'Retención no válida')
+      else if (tax > (parseMoney(v.amount) ?? 0)) issue('tax', 'No puede ser mayor que el bruto')
+    }
   })
 
 type Values = z.output<typeof schema>
@@ -90,6 +97,10 @@ interface OperationSheetProps {
   kind?: OperationKind
   /** Operación a editar. */
   operation?: InvestmentOperation | null
+  /** Datos de partida (p. ej. una aportación periódica): importe a invertir y fecha. */
+  prefill?: { amount: number; date: string } | null
+  /** Se llama al guardar una operación nueva. */
+  onSaved?: () => void
 }
 
 const titles: Record<OperationKind, string> = {
@@ -106,6 +117,8 @@ export function OperationSheet({
   investment = null,
   kind = 'buy',
   operation = null,
+  prefill = null,
+  onSaved,
 }: OperationSheetProps) {
   return (
     <Sheet
@@ -122,7 +135,9 @@ export function OperationSheet({
         investment={investment}
         kind={operation?.kind ?? kind}
         operation={operation}
-        onDone={() => {
+        prefill={prefill}
+        onDone={(saved) => {
+          if (saved && !operation) onSaved?.()
           onOpenChange(false)
         }}
       />
@@ -162,12 +177,14 @@ function OperationForm({
   investment,
   kind,
   operation,
+  prefill,
   onDone,
 }: {
   investment: Investment | null
   kind: OperationKind
   operation: InvestmentOperation | null
-  onDone: () => void
+  prefill: { amount: number; date: string } | null
+  onDone: (saved: boolean) => void
 }) {
   const investments = useFinanceStore((s) => s.investments)
   const operations = useFinanceStore((s) => s.operations)
@@ -184,6 +201,7 @@ function OperationForm({
     handleSubmit,
     setError,
     setValue,
+    getFieldState,
     formState: { errors },
   } = useForm<z.input<typeof schema>, unknown, Values>({
     resolver: zodResolver(schema),
@@ -195,14 +213,22 @@ function OperationForm({
       type: 'etf',
       mode: toMode(kind),
       direction: kind === 'withdrawal' ? 'withdrawal' : 'deposit',
-      quantity: operation && isTrade ? quantityToInput(operation.quantity) : '',
+      quantity:
+        operation && isTrade
+          ? quantityToInput(operation.quantity)
+          : prefill && investment?.price
+            ? quantityToInput(Math.round((prefill.amount / investment.price) * 1e6) / 1e6)
+            : '',
       price:
         operation && isTrade && operation.quantity > 0
           ? centsToInput(Math.round(operation.amount / operation.quantity))
-          : '',
+          : prefill && investment?.price
+            ? centsToInput(investment.price)
+            : '',
       amount: operation && !isTrade ? centsToInput(operation.amount) : '',
+      tax: operation && operation.tax > 0 ? centsToInput(operation.tax) : '',
       fee: operation && operation.fee > 0 ? centsToInput(operation.fee) : '',
-      date: operation?.date ?? today(),
+      date: operation?.date ?? prefill?.date ?? today(),
       source: operation?.source ?? 'available',
     },
   })
@@ -231,6 +257,7 @@ function OperationForm({
         ? Math.round(quantity * (parseMoney(v.price) ?? 0))
         : (parseMoney(v.amount) ?? 0)
     const feeOut = parseMoney(v.fee) ?? 0
+    const taxOut = kindOut === 'dividend' ? (parseMoney(v.tax) ?? 0) : 0
     // Efectivo: solo disponible o fuera.
     const sourceOut: MoneySource =
       v.mode === 'cash' && v.source === 'broker' ? 'available' : v.source
@@ -265,6 +292,7 @@ function OperationForm({
       quantity,
       amount,
       fee: kindOut === 'deposit' || kindOut === 'withdrawal' ? 0 : feeOut,
+      tax: taxOut,
       source: sourceOut,
       note: operation?.note ?? '',
     }
@@ -283,15 +311,18 @@ function OperationForm({
         }[kindOut],
       )
     }
-    onDone()
+    onDone(true)
   }
 
+  const dividendGross = parseMoney(values.amount ?? '')
   const total =
     mode === 'buy' && gross !== null
       ? gross + fee
       : mode === 'sell' && gross !== null
         ? gross - fee
-        : null
+        : mode === 'dividend' && dividendGross !== null
+          ? dividendGross - fee - (parseMoney(values.tax ?? '') ?? 0)
+          : null
   const showInvestment = !investment && !operation && mode !== 'cash'
   const sourceLabel =
     mode === 'buy' || (mode === 'cash' && direction === 'deposit')
@@ -405,17 +436,33 @@ function OperationForm({
 
       {mode === 'dividend' || mode === 'cash' ? (
         <Field
-          label={mode === 'dividend' ? 'Importe cobrado' : 'Importe'}
+          label={mode === 'dividend' ? 'Dividendo bruto' : 'Importe'}
           error={errors.amount?.message}
           hint={
             mode === 'cash' && direction === 'withdrawal'
               ? `En el bróker tienes ${formatMoney(Math.max(0, brokerCash))}`
               : mode === 'dividend'
-                ? 'Lo que te llegó, ya descontados los impuestos.'
+                ? 'Antes de impuestos: lo que anuncia la empresa por tus acciones.'
                 : undefined
           }
         >
-          {(props) => <DecimalInput placeholder="0,00 €" {...props} {...register('amount')} />}
+          {(props) => (
+            <DecimalInput
+              placeholder="0,00 €"
+              {...props}
+              {...register('amount', {
+                onChange: (e: { target: { value: string } }) => {
+                  // La retención se propone sola (19 %) mientras no la toques.
+                  if (mode !== 'dividend' || getFieldState('tax').isDirty) return
+                  const gross = parseMoney(e.target.value)
+                  setValue(
+                    'tax',
+                    gross ? centsToInput(Math.round(gross * DEFAULT_WITHHOLDING)) : '',
+                  )
+                },
+              })}
+            />
+          )}
         </Field>
       ) : (
         <div className="grid grid-cols-2 gap-3">
@@ -440,6 +487,16 @@ function OperationForm({
         </div>
       )}
 
+      {mode === 'dividend' && (
+        <Field
+          label="Retención"
+          error={errors.tax?.message}
+          hint="En España se retiene el 19 %. En valores extranjeros puede haber también retención en origen."
+        >
+          {(props) => <DecimalInput placeholder="0,00 €" {...props} {...register('tax')} />}
+        </Field>
+      )}
+
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-3">
         {mode !== 'cash' && (
           <Field label="Comisión (opcional)" error={errors.fee?.message}>
@@ -457,7 +514,13 @@ function OperationForm({
 
       {total !== null && (
         <p className="flex items-baseline justify-between rounded-[16px] bg-fill-2 px-4 py-3 text-[15px]">
-          <span className="text-label-2">{mode === 'buy' ? 'Total pagado' : 'Total recibido'}</span>
+          <span className="text-label-2">
+            {mode === 'buy'
+              ? 'Total pagado'
+              : mode === 'dividend'
+                ? 'Neto cobrado'
+                : 'Total recibido'}
+          </span>
           <span className="font-semibold tabular">{formatMoney(total)}</span>
         </p>
       )}
@@ -516,7 +579,7 @@ function OperationForm({
           onConfirm={() => {
             deleteOperation(operation.id)
             toast('Operación eliminada')
-            onDone()
+            onDone(false)
           }}
         />
       )}

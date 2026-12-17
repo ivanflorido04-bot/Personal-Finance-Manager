@@ -1,9 +1,12 @@
 import { addDaysISO, type ISODate } from '@/lib/dates'
 import { type Cents } from '@/lib/money'
+import { dayAfter, daysFrom, nextOccurrenceFrom, occurrencesBetween } from '@/lib/recurring'
 import {
   type AssetType,
   type Investment,
   type InvestmentOperation,
+  type InvestmentPlan,
+  type InvestmentPrice,
   type MoneySource,
 } from '@/types/models'
 
@@ -56,8 +59,9 @@ export function cashFlow(op: InvestmentOperation): Cents {
     case 'buy':
       return -(op.amount + op.fee)
     case 'sell':
-    case 'dividend':
       return op.amount - op.fee
+    case 'dividend':
+      return op.amount - op.fee - op.tax
     case 'deposit':
       return op.amount
     case 'withdrawal':
@@ -96,6 +100,7 @@ export function getPosition(
   investment: Investment,
   operations: readonly InvestmentOperation[],
   until?: ISODate,
+  prices: readonly InvestmentPrice[] = [],
 ): Position {
   let quantity = 0
   let cost = 0
@@ -110,7 +115,7 @@ export function getPosition(
 
   for (const op of ops) {
     if (op.kind === 'dividend') {
-      dividends += op.amount - op.fee
+      dividends += op.amount - op.fee - op.tax
       continue
     }
     if (op.kind !== 'buy' && op.kind !== 'sell') continue
@@ -131,8 +136,24 @@ export function getPosition(
     }
   }
 
-  const useCurrent = investment.price !== null && (!until || (investment.priceDate ?? '') <= until)
-  const price = useCurrent ? investment.price : lastPrice
+  // El precio más reciente entre el historial apuntado, el actual y el de las operaciones.
+  let price = lastPrice
+  let priceDate = lastDate
+  const manual = prices
+    .filter((pr) => pr.investmentId === investment.id && (!until || pr.date <= until))
+    .map((pr) => ({ date: pr.date, price: pr.price }))
+  if (
+    investment.price !== null &&
+    investment.priceDate &&
+    (!until || investment.priceDate <= until)
+  )
+    manual.push({ date: investment.priceDate, price: investment.price })
+  for (const m of manual) {
+    if (priceDate === null || m.date >= priceDate) {
+      price = m.price
+      priceDate = m.date
+    }
+  }
   const value = price === null ? cost : Math.round(quantity * price)
   return {
     investment,
@@ -145,7 +166,7 @@ export function getPosition(
     dividends,
     returnRatio: cost > 0 ? value / cost - 1 : null,
     price,
-    priceDate: useCurrent ? investment.priceDate : lastDate,
+    priceDate,
   }
 }
 
@@ -186,9 +207,10 @@ export function getPortfolio(
   investments: readonly Investment[],
   operations: readonly InvestmentOperation[],
   until?: ISODate,
+  prices: readonly InvestmentPrice[] = [],
 ): PortfolioSummary {
   const positions = investments
-    .map((inv) => getPosition(inv, operations, until))
+    .map((inv) => getPosition(inv, operations, until, prices))
     .sort((a, b) => Number(b.quantity > 0) - Number(a.quantity > 0) || b.value - a.value)
   const held = positions.filter((p) => p.quantity > 0)
   const sum = (fn: (p: Position) => number) => positions.reduce((acc, p) => acc + fn(p), 0)
@@ -251,15 +273,21 @@ export function getValueSeries(
   operations: readonly InvestmentOperation[],
   todayDate: ISODate,
   investmentId?: string,
+  prices: readonly InvestmentPrice[] = [],
 ): ValuePoint[] {
   const invs = investmentId ? investments.filter((i) => i.id === investmentId) : investments
   const ops = investmentId ? operations.filter((o) => o.investmentId === investmentId) : operations
-  const priceDates = invs.flatMap((i) => (i.priceDate ? [i.priceDate] : []))
+  const ids = new Set(invs.map((i) => i.id))
+  const history = prices.filter((pr) => ids.has(pr.investmentId))
+  const priceDates = [
+    ...invs.flatMap((i) => (i.priceDate ? [i.priceDate] : [])),
+    ...history.map((pr) => pr.date),
+  ]
   const dates = [...new Set([...ops.map((o) => o.date), ...priceDates, todayDate])]
     .filter((d) => d <= todayDate)
     .sort()
   return dates.map((date) => {
-    const p = getPortfolio(invs, ops, date === todayDate ? undefined : date)
+    const p = getPortfolio(invs, ops, date === todayDate ? undefined : date, history)
     return investmentId
       ? { date, value: p.holdingsValue, cost: p.cost, cash: 0 }
       : { date, value: p.value, cost: p.cost, cash: p.cash }
@@ -311,13 +339,337 @@ export function formatReturn(ratio: number) {
   return `${ratio > 0.0005 ? '+' : ratio < -0.0005 ? '−' : ''}${pct} %`
 }
 
-/** Operaciones antiguas guardadas con `affectsBalance` en lugar de `source`. */
+/** Operaciones de versiones anteriores: `affectsBalance` en lugar de `source`, sin `tax`. */
 export function migrateOperation(
-  op: Omit<InvestmentOperation, 'source'> & { source?: MoneySource; affectsBalance?: boolean },
+  op: Omit<InvestmentOperation, 'source' | 'tax'> & {
+    source?: MoneySource | undefined
+    affectsBalance?: boolean | undefined
+    tax?: number | undefined
+  },
 ): InvestmentOperation {
   const { affectsBalance, ...rest } = op
   return {
     ...rest,
+    tax: op.tax ?? 0,
     source: op.source ?? (affectsBalance === false ? 'external' : 'available'),
   }
+}
+
+type InvestmentDetails =
+  'isin' | 'broker' | 'exchange' | 'sector' | 'country' | 'notes' | 'targetShare'
+
+/** Inversiones de versiones anteriores, sin ficha ni objetivo. */
+export function migrateInvestment(
+  inv: Omit<Investment, InvestmentDetails> & {
+    [K in InvestmentDetails]?: Investment[K] | undefined
+  },
+): Investment {
+  return {
+    ...inv,
+    isin: inv.isin ?? '',
+    broker: inv.broker ?? '',
+    exchange: inv.exchange ?? '',
+    sector: inv.sector ?? '',
+    country: inv.country ?? '',
+    notes: inv.notes ?? '',
+    targetShare: inv.targetShare ?? null,
+  }
+}
+
+/* ───────────── Rentabilidad ───────────── */
+
+export interface Flow {
+  date: ISODate
+  /** Visto desde tu bolsillo: negativo si metes dinero, positivo si lo sacas. */
+  amount: Cents
+}
+
+/**
+ * Dinero que entra y sale de tu bolsillo hacia la cartera. Con el efectivo incluido, las
+ * operaciones pagadas desde el bróker son internas y cuentan los ingresos y retiradas.
+ */
+export function investorFlows(
+  operations: readonly InvestmentOperation[],
+  { withCash }: { withCash: boolean },
+): Flow[] {
+  const flows: Flow[] = []
+  for (const op of operations) {
+    if (isCashOp(op)) {
+      if (withCash) flows.push({ date: op.date, amount: -cashFlow(op) })
+    } else if (!withCash || op.source !== 'broker') {
+      flows.push({ date: op.date, amount: cashFlow(op) })
+    }
+  }
+  return flows
+}
+
+const YEAR_MS = 365 * 24 * 3600 * 1000
+const toTime = (d: ISODate) => Date.parse(`${d}T00:00:00Z`)
+
+/**
+ * Rentabilidad anual equivalente (TIR, como la TAE): la tasa que iguala lo que metiste y
+ * sacaste, cada cosa en su fecha, con lo que vale hoy. null si no se puede calcular.
+ */
+export function xirr(flows: readonly Flow[]): number | null {
+  const list = flows.filter((f) => f.amount !== 0)
+  if (!list.some((f) => f.amount < 0) || !list.some((f) => f.amount > 0)) return null
+  const times = list.map((f) => toTime(f.date))
+  const t0 = Math.min(...times)
+  // Menos de un mes: una cifra anual no significaría nada.
+  if ((Math.max(...times) - t0) / YEAR_MS < 1 / 12) return null
+  const npv = (rate: number) =>
+    list.reduce(
+      (acc, f, i) => acc + f.amount / (1 + rate) ** (((times[i] ?? t0) - t0) / YEAR_MS),
+      0,
+    )
+  // Bisección entre −99 % y +1.000 %: siempre converge si hay cambio de signo.
+  let lo = -0.99
+  let hi = 10
+  let fLo = npv(lo)
+  if (fLo * npv(hi) > 0) return null
+  for (let i = 0; i < 200; i++) {
+    const mid = (lo + hi) / 2
+    const fMid = npv(mid)
+    if (Math.abs(fMid) < 0.5 || hi - lo < 1e-7) return mid
+    if (fLo * fMid < 0) {
+      hi = mid
+    } else {
+      lo = mid
+      fLo = fMid
+    }
+  }
+  return (lo + hi) / 2
+}
+
+/** Rentabilidad anual de la cartera entera (con el efectivo) o de una inversión. */
+export function annualReturn(
+  operations: readonly InvestmentOperation[],
+  finalValue: Cents,
+  today: ISODate,
+  { withCash }: { withCash: boolean },
+) {
+  return xirr([...investorFlows(operations, { withCash }), { date: today, amount: finalValue }])
+}
+
+/** Lo que has metido (positivo) o sacado (negativo) de la cartera cada mes ("2026-03"). */
+export function contributionsByMonth(operations: readonly InvestmentOperation[]) {
+  const map = new Map<string, Cents>()
+  for (const f of investorFlows(operations, { withCash: true })) {
+    const key = f.date.slice(0, 7)
+    map.set(key, (map.get(key) ?? 0) - f.amount)
+  }
+  return map
+}
+
+export function totalFees(operations: readonly InvestmentOperation[]) {
+  return operations.reduce((acc, op) => acc + op.fee, 0)
+}
+
+/* ───────────── Dividendos ───────────── */
+
+export interface DividendYear {
+  year: string
+  gross: Cents
+  tax: Cents
+  fees: Cents
+  net: Cents
+  count: number
+}
+
+export function dividendsByYear(operations: readonly InvestmentOperation[]): DividendYear[] {
+  const map = new Map<string, DividendYear>()
+  for (const op of operations) {
+    if (op.kind !== 'dividend') continue
+    const year = op.date.slice(0, 4)
+    const d = map.get(year) ?? { year, gross: 0, tax: 0, fees: 0, net: 0, count: 0 }
+    d.gross += op.amount
+    d.tax += op.tax
+    d.fees += op.fee
+    d.net += op.amount - op.fee - op.tax
+    d.count += 1
+    map.set(year, d)
+  }
+  return [...map.values()].sort((a, b) => b.year.localeCompare(a.year))
+}
+
+/** Dividendos brutos de los últimos 12 meses, sobre el valor y sobre lo que te costó. */
+export function dividendYield(
+  position: Position,
+  operations: readonly InvestmentOperation[],
+  today: ISODate,
+) {
+  const from = addDaysISO(today, -365)
+  const gross = operations
+    .filter(
+      (o) =>
+        o.kind === 'dividend' &&
+        o.investmentId === position.investment.id &&
+        o.date > from &&
+        o.date <= today,
+    )
+    .reduce((acc, o) => acc + o.amount, 0)
+  return {
+    last12: gross,
+    onValue: position.value > 0 && gross > 0 ? gross / position.value : null,
+    onCost: position.cost > 0 && gross > 0 ? gross / position.cost : null,
+  }
+}
+
+/** Retención general en España sobre los dividendos. */
+export const DEFAULT_WITHHOLDING = 0.19
+
+/* ───────────── Informe para la renta (FIFO) ───────────── */
+
+export interface TaxSale {
+  operation: InvestmentOperation
+  investment: Investment | undefined
+  /** Valor de transmisión: lo que recibiste, menos comisiones. */
+  proceeds: Cents
+  /** Valor de adquisición de lo vendido, por orden de compra (FIFO), con comisiones. */
+  cost: Cents
+  gain: Cents
+}
+
+export interface TaxReport {
+  year: string
+  sales: TaxSale[]
+  gains: Cents
+  losses: Cents
+  net: Cents
+  dividends: DividendYear | null
+}
+
+/**
+ * Ganancias y pérdidas de las ventas de un año con el método FIFO (las primeras
+ * participaciones compradas son las primeras que se venden), como pide Hacienda.
+ */
+export function getTaxReport(
+  investments: readonly Investment[],
+  operations: readonly InvestmentOperation[],
+  year: string,
+): TaxReport {
+  const byId = new Map(investments.map((i) => [i.id, i]))
+  const lots = new Map<string, { qty: number; unitCost: number }[]>()
+  const sales: TaxSale[] = []
+  for (const op of [...operations].sort(byDate)) {
+    if (!op.investmentId || (op.kind !== 'buy' && op.kind !== 'sell') || op.quantity <= 0) continue
+    const queue = lots.get(op.investmentId) ?? []
+    lots.set(op.investmentId, queue)
+    if (op.kind === 'buy') {
+      queue.push({ qty: op.quantity, unitCost: (op.amount + op.fee) / op.quantity })
+      continue
+    }
+    let left = op.quantity
+    let cost = 0
+    while (left > 0 && queue.length > 0) {
+      const lot = queue[0]
+      if (!lot) break
+      const take = Math.min(lot.qty, left)
+      cost += take * lot.unitCost
+      lot.qty = roundQty(lot.qty - take)
+      left = roundQty(left - take)
+      if (lot.qty <= 0) queue.shift()
+    }
+    if (op.date.startsWith(year)) {
+      const proceeds = op.amount - op.fee
+      const rounded = Math.round(cost)
+      sales.push({
+        operation: op,
+        investment: byId.get(op.investmentId),
+        proceeds,
+        cost: rounded,
+        gain: proceeds - rounded,
+      })
+    }
+  }
+  const gains = sales.reduce((acc, s) => acc + Math.max(0, s.gain), 0)
+  const losses = sales.reduce((acc, s) => acc + Math.min(0, s.gain), 0)
+  return {
+    year,
+    sales: sales.reverse(),
+    gains,
+    losses,
+    net: gains + losses,
+    dividends: dividendsByYear(operations).find((d) => d.year === year) ?? null,
+  }
+}
+
+/** Años con ventas o dividendos (y el actual), del más reciente al más antiguo. */
+export function taxYears(operations: readonly InvestmentOperation[], today: ISODate) {
+  const years = new Set([today.slice(0, 4)])
+  for (const op of operations)
+    if (op.kind === 'sell' || op.kind === 'dividend') years.add(op.date.slice(0, 4))
+  return [...years].sort().reverse()
+}
+
+/* ───────────── Objetivo y rebalanceo ───────────── */
+
+export interface RebalanceRow {
+  position: Position
+  /** Objetivo normalizado (las inversiones con objetivo suman 1). */
+  target: number
+  current: number
+  /** Cuánto comprar con la aportación. */
+  buy: Cents
+  /** Lo que falta (positivo) o sobra (negativo) hoy para estar en el objetivo. */
+  gap: Cents
+}
+
+/**
+ * Reparte una aportación entre las inversiones con objetivo para acercarse al reparto
+ * ideal sin vender nada: primero se llena lo que falta y, si sobra, según los objetivos.
+ */
+export function getRebalance(positions: readonly Position[], contribution: Cents): RebalanceRow[] {
+  const targeted = positions.filter((p) => (p.investment.targetShare ?? 0) > 0)
+  const sumTargets = targeted.reduce((acc, p) => acc + (p.investment.targetShare ?? 0), 0)
+  if (targeted.length === 0 || sumTargets <= 0) return []
+  const extra = Math.max(0, contribution)
+  const value = targeted.reduce((acc, p) => acc + p.value, 0)
+  const after = value + extra
+  const rows = targeted.map((p) => {
+    const target = (p.investment.targetShare ?? 0) / sumTargets
+    return {
+      position: p,
+      target,
+      current: value > 0 ? p.value / value : 0,
+      need: Math.max(0, target * after - p.value),
+      gap: Math.round(target * value - p.value),
+    }
+  })
+  const totalNeed = rows.reduce((acc, r) => acc + r.need, 0)
+  const scale = totalNeed > 0 ? Math.min(1, extra / totalNeed) : 0
+  const leftover = Math.max(0, extra - totalNeed * scale)
+  return rows.map(({ need, ...r }) => ({
+    ...r,
+    buy: Math.round(need * scale + leftover * r.target),
+  }))
+}
+
+/* ───────────── Aportaciones periódicas ───────────── */
+
+export function dueContributions(plan: InvestmentPlan, today: ISODate): ISODate[] {
+  if (plan.pausedAt) return []
+  return occurrencesBetween(plan, plan.lastProcessed, today)
+}
+
+export function nextContribution(plan: InvestmentPlan, today: ISODate): ISODate | null {
+  if (plan.pausedAt) return null
+  const from =
+    plan.lastProcessed && plan.lastProcessed >= today ? dayAfter(plan.lastProcessed) : today
+  return nextOccurrenceFrom(plan, from)
+}
+
+/* ───────────── Precios ───────────── */
+
+/** Días sin actualizar el precio a partir de los cuales se avisa. */
+export const STALE_PRICE_DAYS = 7
+
+/** Inversiones que tienes con el precio sin apuntar o de hace más de una semana. */
+export function stalePositions(positions: readonly Position[], today: ISODate) {
+  return positions.filter(
+    (p) =>
+      p.quantity > 0 &&
+      (p.investment.priceDate === null ||
+        daysFrom(p.investment.priceDate, today) > STALE_PRICE_DAYS),
+  )
 }

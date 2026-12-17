@@ -99,6 +99,37 @@ export interface Investment {
   /** Último precio conocido por unidad, en céntimos de euro (null = aún sin precio). */
   price: Cents | null
   priceDate: ISODate | null
+  /** Ficha: todo opcional (cadena vacía = sin rellenar). */
+  isin: string
+  broker: string
+  exchange: string
+  sector: string
+  country: string
+  /** Por qué invertiste, tu tesis, recordatorios… */
+  notes: string
+  /** Peso que quieres que tenga en tu cartera, en % (null = sin objetivo). */
+  targetShare: number | null
+  createdAt: string
+}
+
+/** Precio apuntado a mano un día concreto: forma el historial de la gráfica. */
+export interface InvestmentPrice {
+  id: string
+  investmentId: string
+  date: ISODate
+  price: Cents
+}
+
+/** Aportación periódica: invertir una cantidad fija cada semana, mes o año. */
+export interface InvestmentPlan {
+  id: string
+  investmentId: string
+  amount: Cents
+  frequency: RecurringFrequency
+  anchorDate: ISODate
+  /** Última aportación ya apuntada u omitida. */
+  lastProcessed: ISODate | null
+  pausedAt: ISODate | null
   createdAt: string
 }
 
@@ -122,6 +153,8 @@ export interface InvestmentOperation {
   /** Importe sin comisión: lo pagado, lo cobrado, el dividendo o el efectivo movido. */
   amount: Cents
   fee: Cents
+  /** Retención fiscal (en dividendos). El importe neto es amount − fee − tax. */
+  tax: Cents
   source: MoneySource
   note: string
   createdAt: string
@@ -148,5 +181,7 @@ export interface FinanceData {
   recurring: RecurringExpense[]
   investments: Investment[]
   operations: InvestmentOperation[]
+  prices: InvestmentPrice[]
+  plans: InvestmentPlan[]
   settings: Settings
 }
