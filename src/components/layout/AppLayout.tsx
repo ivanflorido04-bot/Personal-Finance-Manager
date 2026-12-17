@@ -4,6 +4,7 @@ import { Outlet, useLocation } from 'react-router'
 
 import { durations, easeOutSoft } from '@/lib/motion'
 
+import { ProfileButton } from './ProfileButton'
 import { Sidebar } from './Sidebar'
 import { TabBar } from './TabBar'
 
@@ -29,6 +30,7 @@ export function AppLayout() {
           <Outlet />
         </motion.div>
       </main>
+      <ProfileButton className="fixed top-[max(0.75rem,env(safe-area-inset-top))] right-4 z-[46] md:hidden" />
       <TabBar />
     </div>
   )

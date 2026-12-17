@@ -111,7 +111,8 @@ function SidebarLink({
 const NAV_ITEMS = [...mainNav, settingsNav]
 
 /**
- * Navegación lateral. Con ratón aparece al acercar el cursor al borde izquierdo
+ * Navegación lateral, solo desde tableta (en móvil están la barra de pestañas y
+ * el botón de perfil). Con ratón aparece al acercar el cursor al borde izquierdo
  * (o con el botón) y se oculta sola; en pantallas táctiles la controla el botón.
  * Flota sobre el contenido, así abrirla o cerrarla nunca lo desplaza.
  */
@@ -143,7 +144,11 @@ export function Sidebar() {
   return (
     <>
       {autoHide && !open && (
-        <div aria-hidden className="fixed inset-y-0 left-0 z-[45] w-3" {...edgeProps} />
+        <div
+          aria-hidden
+          className="fixed inset-y-0 left-0 z-[45] w-3 max-md:hidden"
+          {...edgeProps}
+        />
       )}
 
       {!autoHide && (
@@ -156,7 +161,7 @@ export function Sidebar() {
             close({ manual: true })
           }}
           className={cn(
-            'fixed inset-0 z-[44] bg-black/30 dark:bg-black/60',
+            'fixed inset-0 z-[44] bg-black/30 max-md:hidden dark:bg-black/60',
             !open && 'pointer-events-none',
           )}
         />
@@ -167,7 +172,7 @@ export function Sidebar() {
         open={open}
         controls={PANEL_ID}
         {...buttonProps}
-        className="fixed top-[max(0.75rem,env(safe-area-inset-top))] left-4 z-[46] md:top-4"
+        className="fixed top-4 left-4 z-[46] max-md:hidden"
       />
 
       <motion.aside
@@ -180,8 +185,8 @@ export function Sidebar() {
         variants={reduce ? panelVariantsReduced : panelVariants}
         {...panelProps}
         className={cn(
-          'fixed inset-y-0 left-0 z-[45] flex w-64 max-w-[82vw] flex-col bg-bg px-3 outline-none',
-          'pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] md:pt-4',
+          'fixed inset-y-0 left-0 z-[45] flex w-64 max-w-[82vw] flex-col bg-bg px-3 outline-none max-md:hidden',
+          'pt-4 pb-6',
           'shadow-[0_0_0_1px_var(--hairline),16px_0_48px_-20px_rgb(0_0_0/0.22)]',
           !open && 'pointer-events-none',
         )}
