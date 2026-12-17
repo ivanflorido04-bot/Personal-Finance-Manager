@@ -1,11 +1,20 @@
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { ArrowLeftRight, CalendarClock, Plus, Settings, Target } from 'lucide-react'
+import { ArrowLeftRight, CalendarClock, ChartColumn, Plus, Target } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 
 import { PageHeader } from '@/components/layout'
-import { Button, EmptyState, ListGroup, SectionHeader, Stagger, StaggerItem } from '@/components/ui'
+import {
+  Button,
+  EmptyState,
+  IconTile,
+  ListGroup,
+  ListRow,
+  SectionHeader,
+  Stagger,
+  StaggerItem,
+} from '@/components/ui'
 import { BalanceCard, SummaryTiles } from '@/features/dashboard'
 import { ContributionSheet, GoalCard } from '@/features/goals'
 import { ChargeNotices } from '@/features/recurring'
@@ -51,24 +60,15 @@ export function DashboardPage() {
           eyebrow={date}
           title={name ? `${greeting()}, ${name}` : greeting()}
           actions={
-            <>
-              <Link
-                to="/ajustes"
-                aria-label="Ajustes"
-                className="flex size-9 items-center justify-center rounded-full bg-surface text-label-2 shadow-card transition-[color,transform] duration-200 hover:text-label active:scale-95 md:hidden"
-              >
-                <Settings className="size-[18px]" strokeWidth={1.9} />
-              </Link>
-              <Button
-                size="icon"
-                aria-label="Nuevo movimiento"
-                onClick={() => {
-                  openNew()
-                }}
-              >
-                <Plus strokeWidth={2.5} />
-              </Button>
-            </>
+            <Button
+              size="icon"
+              aria-label="Nuevo movimiento"
+              onClick={() => {
+                openNew()
+              }}
+            >
+              <Plus strokeWidth={2.5} />
+            </Button>
           }
         />
       </StaggerItem>
@@ -92,6 +92,17 @@ export function DashboardPage() {
           </StaggerItem>
           <StaggerItem>
             <SummaryTiles />
+          </StaggerItem>
+          <StaggerItem>
+            <ListGroup>
+              <ListRow
+                to="/estadisticas"
+                leading={<IconTile icon={ChartColumn} color="indigo" size="sm" />}
+                title="Estadísticas"
+                subtitle="Ingresos, gastos y ahorro mes a mes"
+                chevron
+              />
+            </ListGroup>
           </StaggerItem>
 
           <StaggerItem as="section" className="pt-6">

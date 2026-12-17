@@ -5,10 +5,14 @@ import { COLLECTIONS, type SyncOps } from './diff'
 import {
   contributionToRow,
   goalToRow,
+  investmentToRow,
+  operationToRow,
   plannedToRow,
   profileToRow,
   rowToContribution,
   rowToGoal,
+  rowToInvestment,
+  rowToOperation,
   recurringToRow,
   rowToPlanned,
   rowToRecurring,
@@ -23,6 +27,8 @@ const TABLES = {
   contributions: 'pfm_contributions',
   planned: 'pfm_planned',
   recurring: 'pfm_recurring',
+  investments: 'pfm_investments',
+  operations: 'pfm_investment_ops',
 } as const
 
 const PAGE = 1000
@@ -67,13 +73,24 @@ async function fetchAll<T extends keyof typeof TABLES>(key: T) {
 
 /** Descarga todos los datos del usuario (las políticas RLS filtran por él). */
 export async function fetchRemote(userId: string): Promise<FinanceData> {
-  const [profileRes, goals, transactions, contributions, planned, recurring] = await Promise.all([
+  const [
+    profileRes,
+    goals,
+    transactions,
+    contributions,
+    planned,
+    recurring,
+    investments,
+    operations,
+  ] = await Promise.all([
     supabase.from('pfm_profiles').select('*').eq('user_id', userId).maybeSingle(),
     fetchAll('goals'),
     fetchAll('transactions'),
     fetchAll('contributions'),
     fetchAll('planned'),
     fetchAll('recurring'),
+    fetchAll('investments'),
+    fetchAll('operations'),
   ])
   check(profileRes.error)
   const profile = profileRes.data ? rowToProfile(profileRes.data) : null
@@ -86,6 +103,8 @@ export async function fetchRemote(userId: string): Promise<FinanceData> {
     contributions: contributions.map((r) => rowToContribution(r)),
     planned: planned.map((r) => rowToPlanned(r)),
     recurring: recurring.map((r) => rowToRecurring(r)),
+    investments: investments.map((r) => rowToInvestment(r)),
+    operations: operations.map((r) => rowToOperation(r)),
   }
 }
 
@@ -139,6 +158,25 @@ export async function applyOps(ops: SyncOps, data: FinanceData, userId: string) 
   }
   if (ops.upserts.planned.length) {
     check((await supabase.from('pfm_planned').upsert(toRow.planned(ops.upserts.planned))).error)
+  }
+
+  if (ops.upserts.investments.length) {
+    check(
+      (
+        await supabase
+          .from('pfm_investments')
+          .upsert(ops.upserts.investments.map((i) => investmentToRow(i, userId)))
+      ).error,
+    )
+  }
+  if (ops.upserts.operations.length) {
+    check(
+      (
+        await supabase
+          .from('pfm_investment_ops')
+          .upsert(ops.upserts.operations.map((o) => operationToRow(o, userId)))
+      ).error,
+    )
   }
 
   for (const key of [...COLLECTIONS].reverse()) {

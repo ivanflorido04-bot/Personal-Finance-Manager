@@ -47,6 +47,30 @@ export type TransactionRow = Timestamps &
     recurring_id: string | null
   }
 
+export type InvestmentRow = Timestamps &
+  Owned & {
+    id: string
+    name: string
+    symbol: string
+    type: string
+    price: number | null
+    price_date: string | null
+  }
+
+export type InvestmentOperationRow = Timestamps &
+  Owned & {
+    id: string
+    investment_id: string
+    kind: string
+    date: string
+    /** `numeric`: llega como número o como texto. */
+    quantity: number | string
+    amount: number
+    fee: number
+    affects_balance: boolean
+    note: string
+  }
+
 export type RecurringRow = Timestamps &
   Owned & {
     id: string
@@ -94,6 +118,8 @@ export type Database = {
       pfm_contributions: TableDef<ContributionRow, InsertOf<ContributionRow>>
       pfm_planned: TableDef<PlannedRow, InsertOf<PlannedRow>>
       pfm_recurring: TableDef<RecurringRow, InsertOf<RecurringRow>>
+      pfm_investments: TableDef<InvestmentRow, InsertOf<InvestmentRow>>
+      pfm_investment_ops: TableDef<InvestmentOperationRow, InsertOf<InvestmentOperationRow>>
     }
     Views: Record<never, never>
     Functions: Record<never, never>

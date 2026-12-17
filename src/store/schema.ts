@@ -85,6 +85,35 @@ export const financeDataSchema = z.object({
       }),
     )
     .default([]),
+  investments: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        symbol: z.string(),
+        type: z.enum(['etf', 'stock', 'fund', 'crypto']),
+        price: cents.nonnegative().nullable(),
+        priceDate: isoDate.nullable(),
+        createdAt: z.string(),
+      }),
+    )
+    .default([]),
+  operations: z
+    .array(
+      z.object({
+        id: z.string(),
+        investmentId: z.string(),
+        kind: z.enum(['buy', 'sell', 'dividend']),
+        date: isoDate,
+        quantity: z.number().nonnegative(),
+        amount: cents.nonnegative(),
+        fee: cents.nonnegative(),
+        affectsBalance: z.boolean(),
+        note: z.string(),
+        createdAt: z.string(),
+      }),
+    )
+    .default([]),
   settings: z.object({ theme: z.enum(['system', 'light', 'dark']) }),
 }) satisfies z.ZodType<FinanceData>
 

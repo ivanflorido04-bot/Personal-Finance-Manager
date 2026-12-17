@@ -1,5 +1,6 @@
-import { ChartColumn, ChevronDown } from 'lucide-react'
+import { ChartColumn, ChevronDown, ChevronLeft } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router'
 
 import { PageHeader } from '@/components/layout'
 import {
@@ -61,6 +62,12 @@ export function StatsPage() {
   return (
     <Stagger>
       <StaggerItem>
+        <Link
+          to="/"
+          className="mb-3 -ml-1 inline-flex items-center text-[17px] text-accent transition-opacity hover:opacity-70"
+        >
+          <ChevronLeft className="size-5" strokeWidth={2.5} /> Inicio
+        </Link>
         <PageHeader
           title="Estadísticas"
           actions={

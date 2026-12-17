@@ -1,17 +1,21 @@
 import { INITIAL_BALANCE_CATEGORY } from '@/features/transactions/categories'
 import { isWithinNextDays, monthKey, monthsUntil, toISODate, type ISODate } from '@/lib/dates'
 import { type Cents } from '@/lib/money'
+import { getInvestedCash } from '@/lib/portfolio'
 import { upcomingCharges } from '@/lib/recurring'
 import {
   type Contribution,
   type FinanceData,
   type Goal,
+  type InvestmentOperation,
   type PlannedPurchase,
   type RecurringExpense,
   type Transaction,
 } from '@/types/models'
 
-type Data = Pick<FinanceData, 'transactions' | 'contributions' | 'goals' | 'planned'>
+type Data = Pick<FinanceData, 'transactions' | 'contributions' | 'goals' | 'planned'> & {
+  operations?: readonly InvestmentOperation[]
+}
 
 export function sumBy<T>(items: readonly T[], fn: (item: T) => number) {
   return items.reduce((acc, item) => acc + fn(item), 0)
@@ -26,12 +30,15 @@ export interface Balances {
   available: Cents
   /** Dinero apartado en objetivos. */
   saved: Cents
-  /** Todo tu dinero: disponible + ahorrado. */
+  /** Todo tu dinero: disponible + ahorrado (sin contar lo invertido). */
   total: Cents
 }
 
-export function getBalances(data: Pick<Data, 'transactions' | 'contributions'>): Balances {
-  const total = sumBy(data.transactions, signed)
+export function getBalances(
+  data: Pick<Data, 'transactions' | 'contributions' | 'operations'>,
+): Balances {
+  // Lo que se pagó por la cartera ya no está en el disponible (y lo que vuelve, sí).
+  const total = sumBy(data.transactions, signed) - getInvestedCash(data.operations ?? [])
   const saved = sumBy(data.contributions, (c) => c.amount)
   return { available: total - saved, saved, total }
 }

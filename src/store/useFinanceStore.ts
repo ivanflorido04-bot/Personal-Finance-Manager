@@ -10,6 +10,8 @@ import { type Cents } from '@/lib/money'
 import {
   type FinanceData,
   type Goal,
+  type Investment,
+  type InvestmentOperation,
   type PlannedPurchase,
   type RecurringExpense,
   type ThemePreference,
@@ -17,11 +19,13 @@ import {
 } from '@/types/models'
 
 export const STORAGE_KEY = 'pfm-data'
-export const STORAGE_VERSION = 2
+export const STORAGE_VERSION = 3
 
 export type TransactionInput = Omit<Transaction, 'id' | 'createdAt'>
 export type GoalInput = Omit<Goal, 'id' | 'createdAt'>
 export type PlannedInput = Omit<PlannedPurchase, 'id' | 'createdAt' | 'status' | 'doneAt'>
+export type InvestmentInput = Omit<Investment, 'id' | 'createdAt' | 'price' | 'priceDate'>
+export type OperationInput = Omit<InvestmentOperation, 'id' | 'createdAt'>
 export type RecurringInput = Omit<
   RecurringExpense,
   'id' | 'createdAt' | 'pausedAt' | 'lastProcessed'
@@ -63,6 +67,15 @@ interface Actions {
   confirmCharge: (id: string, date: ISODate, amount: Cents) => void
   skipCharge: (id: string, date: ISODate) => void
 
+  addInvestment: (input: InvestmentInput) => string
+  updateInvestment: (id: string, input: InvestmentInput) => void
+  /** Borra la inversión y todas sus operaciones. */
+  deleteInvestment: (id: string) => void
+  setInvestmentPrice: (id: string, price: Cents, date?: ISODate) => void
+  addOperation: (input: OperationInput) => string
+  updateOperation: (id: string, input: OperationInput) => void
+  deleteOperation: (id: string) => void
+
   replaceAll: (data: FinanceData) => void
   resetAll: () => void
 }
@@ -76,6 +89,8 @@ export const emptyData: FinanceData = {
   contributions: [],
   planned: [],
   recurring: [],
+  investments: [],
+  operations: [],
   settings: { theme: 'system' },
 }
 
@@ -345,6 +360,54 @@ export const useFinanceStore = create<FinanceState>()(
         }))
       },
 
+      addInvestment: (input) => {
+        const id = createId()
+        set((s) => ({
+          investments: [
+            ...s.investments,
+            { ...input, id, price: null, priceDate: null, createdAt: now() },
+          ],
+        }))
+        return id
+      },
+
+      updateInvestment: (id, input) => {
+        set((s) => ({
+          investments: s.investments.map((i) => (i.id === id ? { ...i, ...input } : i)),
+        }))
+      },
+
+      deleteInvestment: (id) => {
+        set((s) => ({
+          investments: s.investments.filter((i) => i.id !== id),
+          operations: s.operations.filter((o) => o.investmentId !== id),
+        }))
+      },
+
+      setInvestmentPrice: (id, price, date = today()) => {
+        set((s) => ({
+          investments: s.investments.map((i) =>
+            i.id === id ? { ...i, price, priceDate: date } : i,
+          ),
+        }))
+      },
+
+      addOperation: (input) => {
+        const id = createId()
+        set((s) => ({ operations: [...s.operations, { ...input, id, createdAt: now() }] }))
+        return id
+      },
+
+      updateOperation: (id, input) => {
+        set((s) => ({
+          operations: s.operations.map((o) => (o.id === id ? { ...o, ...input } : o)),
+        }))
+      },
+
+      deleteOperation: (id) => {
+        set((s) => ({ operations: s.operations.filter((o) => o.id !== id) }))
+      },
+
       replaceAll: (data) => {
         set(normalizeData(data))
       },
@@ -364,6 +427,8 @@ export const useFinanceStore = create<FinanceState>()(
         contributions,
         planned,
         recurring,
+        investments,
+        operations,
         settings,
       }) => ({
         profile,
@@ -372,10 +437,12 @@ export const useFinanceStore = create<FinanceState>()(
         contributions,
         planned,
         recurring,
+        investments,
+        operations,
         settings,
       }),
       // Cuando cambie el formato de los datos, se sube STORAGE_VERSION y se migra aquí.
-      // v2: gastos recurrentes.
+      // v2: gastos recurrentes. v3: cartera de inversión.
       migrate: (persisted) => normalizeData(persisted as Partial<FinanceData>),
     },
   ),
@@ -389,6 +456,8 @@ export function selectData(s: FinanceState): FinanceData {
     contributions: s.contributions,
     planned: s.planned,
     recurring: s.recurring,
+    investments: s.investments,
+    operations: s.operations,
     settings: s.settings,
   }
 }

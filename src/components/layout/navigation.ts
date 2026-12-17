@@ -1,11 +1,11 @@
 import {
   ArrowLeftRight,
   CalendarClock,
-  ChartColumn,
   House,
   type LucideIcon,
   Settings,
   Target,
+  TrendingUp,
 } from 'lucide-react'
 
 export interface NavItem {
@@ -19,7 +19,7 @@ export const mainNav: NavItem[] = [
   { to: '/movimientos', label: 'Movimientos', icon: ArrowLeftRight },
   { to: '/objetivos', label: 'Objetivos', icon: Target },
   { to: '/planes', label: 'Planes', icon: CalendarClock },
-  { to: '/estadisticas', label: 'Estadísticas', icon: ChartColumn },
+  { to: '/cartera', label: 'Cartera', icon: TrendingUp },
 ]
 
 export const settingsNav: NavItem = { to: '/ajustes', label: 'Ajustes', icon: Settings }

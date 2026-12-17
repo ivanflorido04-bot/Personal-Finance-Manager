@@ -1,6 +1,8 @@
 import {
   type ContributionRow,
   type GoalRow,
+  type InvestmentOperationRow,
+  type InvestmentRow,
   type PlannedRow,
   type ProfileRow,
   type RecurringRow,
@@ -10,6 +12,8 @@ import {
   type ColorKey,
   type Contribution,
   type Goal,
+  type Investment,
+  type InvestmentOperation,
   type PlannedPurchase,
   type Profile,
   type RecurringExpense,
@@ -77,6 +81,64 @@ export const rowToRecurring = (r: RecurringRow): RecurringExpense => ({
   autoAdd: r.auto_add,
   pausedAt: r.paused_at,
   lastProcessed: r.last_processed,
+  createdAt: toISO(r.created_at),
+})
+
+export const investmentToRow = (i: Investment, userId: string): Insert<InvestmentRow> => ({
+  id: i.id,
+  user_id: userId,
+  name: i.name,
+  symbol: i.symbol,
+  type: i.type,
+  price: i.price,
+  price_date: i.priceDate,
+  created_at: i.createdAt,
+})
+
+const assetType = (value: string): Investment['type'] =>
+  value === 'stock' || value === 'fund' || value === 'crypto' ? value : 'etf'
+
+export const rowToInvestment = (r: InvestmentRow): Investment => ({
+  id: r.id,
+  name: r.name,
+  symbol: r.symbol,
+  type: assetType(r.type),
+  price: r.price,
+  priceDate: r.price_date,
+  createdAt: toISO(r.created_at),
+})
+
+export const operationToRow = (
+  o: InvestmentOperation,
+  userId: string,
+): Insert<InvestmentOperationRow> => ({
+  id: o.id,
+  user_id: userId,
+  investment_id: o.investmentId,
+  kind: o.kind,
+  date: o.date,
+  quantity: o.quantity,
+  amount: o.amount,
+  fee: o.fee,
+  affects_balance: o.affectsBalance,
+  note: o.note,
+  created_at: o.createdAt,
+})
+
+const opKind = (value: string): InvestmentOperation['kind'] =>
+  value === 'sell' || value === 'dividend' ? value : 'buy'
+
+export const rowToOperation = (r: InvestmentOperationRow): InvestmentOperation => ({
+  id: r.id,
+  investmentId: r.investment_id,
+  kind: opKind(r.kind),
+  date: r.date,
+  // Postgres devuelve `numeric` como número o como texto según el tamaño.
+  quantity: Number(r.quantity),
+  amount: r.amount,
+  fee: r.fee,
+  affectsBalance: r.affects_balance,
+  note: r.note,
   createdAt: toISO(r.created_at),
 })
 

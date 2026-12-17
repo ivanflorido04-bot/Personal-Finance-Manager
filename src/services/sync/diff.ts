@@ -1,6 +1,13 @@
 import { type FinanceData } from '@/types/models'
 
-type Collection = 'goals' | 'recurring' | 'transactions' | 'contributions' | 'planned'
+type Collection =
+  | 'goals'
+  | 'recurring'
+  | 'transactions'
+  | 'contributions'
+  | 'planned'
+  | 'investments'
+  | 'operations'
 
 /**
  * Colecciones en el orden en que se crean: primero aquello de lo que dependen otras
@@ -12,6 +19,8 @@ export const COLLECTIONS: readonly Collection[] = [
   'transactions',
   'contributions',
   'planned',
+  'investments',
+  'operations',
 ]
 
 export interface SyncOps {
@@ -31,8 +40,24 @@ const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.s
  */
 export function diffData(before: FinanceData, after: FinanceData): SyncOps {
   const ops: SyncOps = {
-    upserts: { goals: [], recurring: [], transactions: [], contributions: [], planned: [] },
-    deletes: { goals: [], recurring: [], transactions: [], contributions: [], planned: [] },
+    upserts: {
+      goals: [],
+      recurring: [],
+      transactions: [],
+      contributions: [],
+      planned: [],
+      investments: [],
+      operations: [],
+    },
+    deletes: {
+      goals: [],
+      recurring: [],
+      transactions: [],
+      contributions: [],
+      planned: [],
+      investments: [],
+      operations: [],
+    },
     profileChanged: false,
     profileDeleted: false,
   }
@@ -86,6 +111,8 @@ export function mergeGuestData(remote: FinanceData, local: FinanceData): Finance
     contributions: merge(remote.contributions, local.contributions),
     planned: merge(remote.planned, local.planned),
     recurring: merge(remote.recurring, local.recurring),
+    investments: merge(remote.investments, local.investments),
+    operations: merge(remote.operations, local.operations),
   }
 }
 

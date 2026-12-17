@@ -87,6 +87,40 @@ export interface PlannedPurchase {
   createdAt: string
 }
 
+export type AssetType = 'etf' | 'stock' | 'fund' | 'crypto'
+
+/** Algo en lo que inviertes: un ETF, una acción, un fondo o una cripto. */
+export interface Investment {
+  id: string
+  name: string
+  /** Ticker o abreviatura (VWCE, AAPL, BTC…). Puede ir vacío. */
+  symbol: string
+  type: AssetType
+  /** Último precio conocido por unidad, en céntimos de euro (null = aún sin precio). */
+  price: Cents | null
+  priceDate: ISODate | null
+  createdAt: string
+}
+
+export type OperationKind = 'buy' | 'sell' | 'dividend'
+
+/** Compra, venta o dividendo de una inversión. */
+export interface InvestmentOperation {
+  id: string
+  investmentId: string
+  kind: OperationKind
+  date: ISODate
+  /** Participaciones (admite decimales). En dividendos, 0. */
+  quantity: number
+  /** Importe sin comisión: lo pagado, lo cobrado o el dividendo. */
+  amount: Cents
+  fee: Cents
+  /** El dinero sale de (o vuelve a) tu disponible. */
+  affectsBalance: boolean
+  note: string
+  createdAt: string
+}
+
 export interface Profile {
   name: string
   createdAt: string
@@ -106,5 +140,7 @@ export interface FinanceData {
   contributions: Contribution[]
   planned: PlannedPurchase[]
   recurring: RecurringExpense[]
+  investments: Investment[]
+  operations: InvestmentOperation[]
   settings: Settings
 }

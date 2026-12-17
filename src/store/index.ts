@@ -7,8 +7,10 @@ export {
   STORAGE_VERSION,
   useFinanceStore,
   type GoalInput,
+  type InvestmentInput,
+  type OperationInput,
   type PlannedInput,
   type RecurringInput,
   type TransactionInput,
 } from './useFinanceStore'
-export { useBalances, useFreeToSpend, useSavedByGoal } from './selectors'
+export { useBalances, useFreeToSpend, usePortfolio, useSavedByGoal } from './selectors'
