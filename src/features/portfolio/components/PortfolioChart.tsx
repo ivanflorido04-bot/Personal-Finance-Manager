@@ -3,7 +3,7 @@ import { useMemo, useRef, useState, type PointerEvent } from 'react'
 import { SegmentedControl } from '@/components/ui'
 import { formatShortDate, type ISODate } from '@/lib/dates'
 
-import { type Period, type ValuePoint } from '@/lib/portfolio'
+import { type Period, PERIODS, type ValuePoint } from '@/lib/portfolio'
 
 const W = 1000
 const H = 260
@@ -88,7 +88,7 @@ export function PortfolioChart({
         ref={ref}
         role="img"
         aria-label={label}
-        className="relative h-[200px] touch-pan-y select-none md:h-[260px]"
+        className="relative h-[220px] touch-pan-y select-none md:h-[320px]"
         onPointerMove={move}
         onPointerDown={move}
         onPointerLeave={leave}
@@ -157,13 +157,8 @@ export function PortfolioChart({
         label="Periodo"
         value={period}
         onChange={onPeriodChange}
-        className="mx-auto mt-5 max-w-[320px]"
-        options={[
-          { value: '1M', label: '1M' },
-          { value: '6M', label: '6M' },
-          { value: '1A', label: '1A' },
-          { value: 'Todo', label: 'Todo' },
-        ]}
+        className="mx-auto mt-5 max-w-[380px]"
+        options={PERIODS.map((p) => ({ value: p, label: p }))}
       />
     </div>
   )

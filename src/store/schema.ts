@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { migrateOperation } from '@/lib/portfolio'
 import { type FinanceData } from '@/types/models'
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -100,18 +101,22 @@ export const financeDataSchema = z.object({
     .default([]),
   operations: z
     .array(
-      z.object({
-        id: z.string(),
-        investmentId: z.string(),
-        kind: z.enum(['buy', 'sell', 'dividend']),
-        date: isoDate,
-        quantity: z.number().nonnegative(),
-        amount: cents.nonnegative(),
-        fee: cents.nonnegative(),
-        affectsBalance: z.boolean(),
-        note: z.string(),
-        createdAt: z.string(),
-      }),
+      z
+        .object({
+          id: z.string(),
+          investmentId: z.string().nullable(),
+          kind: z.enum(['buy', 'sell', 'dividend', 'deposit', 'withdrawal']),
+          date: isoDate,
+          quantity: z.number().nonnegative(),
+          amount: cents.nonnegative(),
+          fee: cents.nonnegative(),
+          source: z.enum(['available', 'broker', 'external']).optional(),
+          // Copias anteriores a la v4.
+          affectsBalance: z.boolean().optional(),
+          note: z.string(),
+          createdAt: z.string(),
+        })
+        .transform(migrateOperation),
     )
     .default([]),
   settings: z.object({ theme: z.enum(['system', 'light', 'dark']) }),

@@ -120,13 +120,20 @@ export const operationToRow = (
   quantity: o.quantity,
   amount: o.amount,
   fee: o.fee,
-  affects_balance: o.affectsBalance,
+  // Se mantiene para versiones anteriores de la app.
+  affects_balance: o.source === 'available',
+  source: o.source,
   note: o.note,
   created_at: o.createdAt,
 })
 
 const opKind = (value: string): InvestmentOperation['kind'] =>
-  value === 'sell' || value === 'dividend' ? value : 'buy'
+  value === 'sell' || value === 'dividend' || value === 'deposit' || value === 'withdrawal'
+    ? value
+    : 'buy'
+
+const moneySource = (value: string): InvestmentOperation['source'] =>
+  value === 'broker' || value === 'external' ? value : 'available'
 
 export const rowToOperation = (r: InvestmentOperationRow): InvestmentOperation => ({
   id: r.id,
@@ -137,7 +144,7 @@ export const rowToOperation = (r: InvestmentOperationRow): InvestmentOperation =
   quantity: Number(r.quantity),
   amount: r.amount,
   fee: r.fee,
-  affectsBalance: r.affects_balance,
+  source: moneySource(r.source),
   note: r.note,
   createdAt: toISO(r.created_at),
 })

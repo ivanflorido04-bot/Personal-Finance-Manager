@@ -102,21 +102,27 @@ export interface Investment {
   createdAt: string
 }
 
-export type OperationKind = 'buy' | 'sell' | 'dividend'
+export type OperationKind = 'buy' | 'sell' | 'dividend' | 'deposit' | 'withdrawal'
 
-/** Compra, venta o dividendo de una inversión. */
+/**
+ * De dónde sale (o adónde va) el dinero de una operación:
+ * tu disponible en Velto, el efectivo del bróker o dinero que no apuntas en Velto.
+ */
+export type MoneySource = 'available' | 'broker' | 'external'
+
+/** Compra, venta, dividendo, o ingreso/retirada de efectivo en el bróker. */
 export interface InvestmentOperation {
   id: string
-  investmentId: string
+  /** Inversión a la que pertenece; null en ingresos y retiradas de efectivo. */
+  investmentId: string | null
   kind: OperationKind
   date: ISODate
-  /** Participaciones (admite decimales). En dividendos, 0. */
+  /** Participaciones (admite decimales). En dividendos y efectivo, 0. */
   quantity: number
-  /** Importe sin comisión: lo pagado, lo cobrado o el dividendo. */
+  /** Importe sin comisión: lo pagado, lo cobrado, el dividendo o el efectivo movido. */
   amount: Cents
   fee: Cents
-  /** El dinero sale de (o vuelve a) tu disponible. */
-  affectsBalance: boolean
+  source: MoneySource
   note: string
   createdAt: string
 }

@@ -3,7 +3,16 @@ import { type Investment } from '@/types/models'
 
 /** Cuadrado con las letras del ticker, teñido con el color de su tipo. */
 export function AssetBadge({ investment }: { investment: Investment }) {
-  const text = (investment.symbol || investment.name).slice(0, 4).toUpperCase()
+  // Sin ticker, las iniciales del nombre ("Fondo MSCI World" → FMW).
+  const text = (
+    investment.symbol ||
+    investment.name
+      .split(/\s+/)
+      .map((w) => w.charAt(0))
+      .join('')
+  )
+    .slice(0, 4)
+    .toUpperCase()
   const color = ASSET_COLOR[investment.type]
   return (
     <span

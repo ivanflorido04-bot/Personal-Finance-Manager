@@ -60,7 +60,7 @@ export type InvestmentRow = Timestamps &
 export type InvestmentOperationRow = Timestamps &
   Owned & {
     id: string
-    investment_id: string
+    investment_id: string | null
     kind: string
     date: string
     /** `numeric`: llega como número o como texto. */
@@ -68,6 +68,7 @@ export type InvestmentOperationRow = Timestamps &
     amount: number
     fee: number
     affects_balance: boolean
+    source: string
     note: string
   }
 

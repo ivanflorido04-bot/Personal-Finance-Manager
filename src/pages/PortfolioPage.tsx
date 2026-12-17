@@ -1,5 +1,5 @@
 import { ChevronLeft, Coins, Minus, Pencil, Plus, Tag, TrendingUp } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { PageHeader } from '@/components/layout'
@@ -8,18 +8,16 @@ import {
   Card,
   EmptyState,
   HeroMoney,
-  ListGroup,
-  ListRow,
-  Money,
-  SectionHeader,
   Stagger,
   StaggerItem,
   StatTile,
 } from '@/components/ui'
 import {
   AllocationCard,
-  InvestmentRow,
+  HoldingsCard,
+  InsightsCard,
   InvestmentSheet,
+  OperationHistory,
   OperationSheet,
   PortfolioChart,
   PriceSheet,
@@ -29,29 +27,33 @@ import { formatDayHeading, formatShortDate, today as getToday } from '@/lib/date
 import { formatMoney } from '@/lib/money'
 import {
   ASSET_LABEL,
+  type AllocationKey,
   cutSeries,
   formatQuantity,
   formatReturn,
   getValueSeries,
   type Period,
+  type Position,
   type ValuePoint,
 } from '@/lib/portfolio'
 import { useFinanceStore, usePortfolio } from '@/store'
-import { type AssetType, type InvestmentOperation, type OperationKind } from '@/types/models'
-
-const MONTHS = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
-
-const opLabel: Record<OperationKind, string> = {
-  buy: 'Compra',
-  sell: 'Venta',
-  dividend: 'Dividendo',
-}
+import { type InvestmentOperation, type OperationKind } from '@/types/models'
 
 type SheetState =
   | { kind: 'operation'; preset: OperationKind; operation?: InvestmentOperation }
   | { kind: 'price' }
   | { kind: 'edit' }
   | null
+
+/** Cifra secundaria del resumen: etiqueta pequeña y valor, sin tarjeta. */
+function Figure({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-footnote text-label-2">{label}</dt>
+      <dd className="mt-0.5 text-[15px] font-semibold tabular">{children}</dd>
+    </div>
+  )
+}
 
 export function PortfolioPage() {
   const investments = useFinanceStore((s) => s.investments)
@@ -60,7 +62,7 @@ export function PortfolioPage() {
   const [params, setParams] = useSearchParams()
   const [period, setPeriod] = useState<Period>('Todo')
   const [hover, setHover] = useState<ValuePoint | null>(null)
-  const [focus, setFocus] = useState<AssetType | null>(null)
+  const [focus, setFocus] = useState<AllocationKey | null>(null)
   const [sheet, setSheet] = useState<SheetState>(null)
   const today = getToday()
 
@@ -69,7 +71,7 @@ export function PortfolioPage() {
 
   const select = (id: string | null) => {
     setHover(null)
-    setParams(id ? { inversion: id } : {}, { replace: false })
+    setParams(id ? { inversion: id } : {})
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -79,60 +81,37 @@ export function PortfolioPage() {
   )
   const shown = useMemo(() => cutSeries(series, period, today), [series, period, today])
 
-  const trends = useMemo(() => {
-    const map = new Map<string, number[]>()
-    for (const inv of investments) {
-      map.set(
-        inv.id,
-        getValueSeries(investments, operations, today, inv.id).map((p) => p.value),
-      )
-    }
-    return map
-  }, [investments, operations, today])
-
-  const year = today.slice(0, 4)
-  const dividendsByMonth = useMemo(() => {
-    const months = Array.from({ length: 12 }, () => 0)
-    for (const op of operations) {
-      if (op.kind !== 'dividend' || !op.date.startsWith(year)) continue
-      const m = Number(op.date.slice(5, 7)) - 1
-      months[m] = (months[m] ?? 0) + op.amount - op.fee
-    }
-    return months
-  }, [operations, year])
-  const dividendsYear = dividendsByMonth.reduce((a, b) => a + b, 0)
-
-  const history = useMemo(
-    () =>
-      selected
-        ? operations
-            .filter((o) => o.investmentId === selected.investment.id)
-            .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
-        : [],
-    [operations, selected],
-  )
-
-  const openNew = (preset: OperationKind = 'buy') => {
-    setSheet({ kind: 'operation', preset })
+  const closeSheet = (open: boolean) => {
+    if (!open) setSheet(null)
   }
 
-  const actions = (
+  const operationSheet = (
+    <OperationSheet
+      open={sheet?.kind === 'operation'}
+      onOpenChange={closeSheet}
+      investment={selected?.investment ?? null}
+      kind={sheet?.kind === 'operation' ? sheet.preset : 'buy'}
+      operation={sheet?.kind === 'operation' ? (sheet.operation ?? null) : null}
+    />
+  )
+
+  const newButton = (
     <Button
       size="icon"
       aria-label="Nueva operación"
       onClick={() => {
-        openNew()
+        setSheet({ kind: 'operation', preset: 'buy' })
       }}
     >
       <Plus strokeWidth={2.5} />
     </Button>
   )
 
-  if (investments.length === 0) {
+  if (investments.length === 0 && operations.length === 0) {
     return (
       <Stagger>
         <StaggerItem>
-          <PageHeader title="Cartera" actions={actions} />
+          <PageHeader title="Cartera" actions={newButton} />
         </StaggerItem>
         <StaggerItem>
           <Card>
@@ -144,7 +123,7 @@ export function PortfolioPage() {
               action={
                 <Button
                   onClick={() => {
-                    openNew()
+                    setSheet({ kind: 'operation', preset: 'buy' })
                   }}
                 >
                   <Plus /> Añadir una compra
@@ -153,32 +132,19 @@ export function PortfolioPage() {
             />
           </Card>
         </StaggerItem>
-        <OperationSheet
-          open={sheet?.kind === 'operation'}
-          onOpenChange={(open) => {
-            if (!open) setSheet(null)
-          }}
-        />
+        {operationSheet}
       </Stagger>
     )
   }
 
-  // Cifra grande: el valor de ahora o el del punto bajo el cursor.
-  const current = selected
-    ? { value: selected.value, cost: selected.cost }
-    : { value: portfolio.value, cost: portfolio.cost }
-  const point = hover ?? current
-  const gain = point.value - point.cost
-  const ratio = point.cost > 0 ? point.value / point.cost - 1 : null
-
-  const best = [...portfolio.positions]
-    .filter((p) => p.returnRatio !== null && p.quantity > 0)
-    .sort((a, b) => (b.returnRatio ?? 0) - (a.returnRatio ?? 0))[0]
+  const editOperation = (op: InvestmentOperation) => {
+    setSheet({ kind: 'operation', preset: op.kind, operation: op })
+  }
 
   return (
     <Stagger>
       <StaggerItem>
-        {selected ? (
+        {selected && (
           <button
             type="button"
             onClick={() => {
@@ -188,7 +154,7 @@ export function PortfolioPage() {
           >
             <ChevronLeft className="size-5" strokeWidth={2.5} /> Mi cartera
           </button>
-        ) : null}
+        )}
         <PageHeader
           title={selected ? selected.investment.name : 'Cartera'}
           eyebrow={
@@ -208,287 +174,138 @@ export function PortfolioPage() {
                 <Pencil /> Editar
               </Button>
             ) : (
-              actions
+              newButton
             )
           }
         />
       </StaggerItem>
 
-      <StaggerItem as="section" aria-label="Valor">
-        <HeroMoney
-          cents={point.value}
-          className="text-[46px] leading-none tracking-[-0.05em] md:text-[60px]"
-        />
-        <p className="mt-3 flex flex-wrap items-baseline gap-x-2.5 text-[15px]">
-          <span className={cn('font-semibold tabular', gain >= 0 ? 'text-income' : 'text-expense')}>
-            {formatMoney(gain, { sign: true })}
-            {ratio !== null && ` (${formatReturn(ratio)})`}
-          </span>
-          <span className="text-label-2">
-            {hover ? `ganancia el ${formatShortDate(hover.date)}` : 'desde que empezaste'}
-          </span>
-        </p>
-      </StaggerItem>
-
-      <StaggerItem className="mt-6">
-        <PortfolioChart
-          points={shown}
-          period={period}
-          onPeriodChange={setPeriod}
-          onHover={setHover}
-          label={`Evolución del valor de ${selected ? selected.investment.name : 'tu cartera'}`}
-        />
-        {series.length < 4 && (
-          <p className="mt-3 text-center text-footnote text-pretty text-label-3">
-            La gráfica usa los precios de tus operaciones y el último precio que apuntes.
-          </p>
-        )}
-      </StaggerItem>
-
       {selected ? (
-        <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-10 lg:grid-cols-2">
-          <div className="space-y-4">
-            <StaggerItem className="grid grid-cols-4 gap-2">
-              {(
-                [
-                  {
-                    label: 'Comprar',
-                    icon: Plus,
-                    onClick: () => {
-                      setSheet({ kind: 'operation', preset: 'buy' })
-                    },
-                  },
-                  {
-                    label: 'Vender',
-                    icon: Minus,
-                    onClick: () => {
-                      setSheet({ kind: 'operation', preset: 'sell' })
-                    },
-                  },
-                  {
-                    label: 'Dividendo',
-                    icon: Coins,
-                    onClick: () => {
-                      setSheet({ kind: 'operation', preset: 'dividend' })
-                    },
-                  },
-                  {
-                    label: 'Precio',
-                    icon: Tag,
-                    onClick: () => {
-                      setSheet({ kind: 'price' })
-                    },
-                  },
-                ] as const
-              ).map(({ label, icon: Icon, onClick }) => (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={onClick}
-                  className="flex cursor-pointer flex-col items-center gap-1.5 rounded-[18px] bg-surface py-3.5 text-[12.5px] font-medium shadow-card transition-transform duration-200 active:scale-95"
-                >
-                  <span className="flex size-9 items-center justify-center rounded-full bg-accent/11 text-accent">
-                    <Icon className="size-[18px]" strokeWidth={2.2} />
-                  </span>
-                  {label}
-                </button>
-              ))}
-            </StaggerItem>
-
-            <StaggerItem className="grid grid-cols-2 gap-3">
-              <StatTile
-                label="Tienes"
-                value={formatQuantity(selected.quantity)}
-                meta={selected.investment.type === 'stock' ? 'acciones' : 'participaciones'}
-              />
-              <StatTile
-                label="Precio medio"
-                value={selected.averagePrice === null ? '—' : formatMoney(selected.averagePrice)}
-                meta={
-                  selected.price === null
-                    ? 'Sin precio actual'
-                    : `Ahora ${formatMoney(selected.price)}`
-                }
-              />
-              <StatTile label="Invertido" cents={selected.cost} />
-              <StatTile
-                label="Ganancia sin vender"
-                value={
-                  <span className={selected.unrealized >= 0 ? 'text-income' : 'text-expense'}>
-                    {formatMoney(selected.unrealized, { sign: true })}
-                  </span>
-                }
-              />
-              {selected.realized !== 0 && (
-                <StatTile label="Ganancia de ventas" cents={selected.realized} />
-              )}
-              {selected.dividends > 0 && <StatTile label="Dividendos" cents={selected.dividends} />}
-            </StaggerItem>
-
-            <StaggerItem>
-              <p className="px-1 text-footnote text-pretty text-label-2">
-                {selected.investment.priceDate
-                  ? `Precio apuntado ${formatDayHeading(selected.investment.priceDate).toLowerCase()}.`
-                  : 'Aún no has apuntado el precio actual: se usa el de tu última operación.'}{' '}
-                Pronto se actualizará solo con datos de bolsa.
-              </p>
-            </StaggerItem>
-          </div>
-
-          <StaggerItem as="section">
-            <SectionHeader title="Operaciones" />
-            <ListGroup>
-              {history.map((op) => (
-                <ListRow
-                  key={op.id}
-                  onClick={() => {
-                    setSheet({ kind: 'operation', preset: op.kind, operation: op })
-                  }}
-                  title={opLabel[op.kind]}
-                  subtitle={
-                    op.kind === 'dividend'
-                      ? formatDayHeading(op.date)
-                      : `${formatDayHeading(op.date)} · ${formatQuantity(op.quantity)} × ${formatMoney(Math.round(op.amount / op.quantity))}`
-                  }
-                  trailing={
-                    <Money
-                      cents={op.kind === 'buy' ? -(op.amount + op.fee) : op.amount - op.fee}
-                      sign
-                      tone={op.kind !== 'buy'}
-                      className="font-semibold"
-                    />
-                  }
-                  chevron
-                />
-              ))}
-            </ListGroup>
-          </StaggerItem>
-        </div>
+        <InvestmentDetail
+          position={selected}
+          hover={hover}
+          chart={
+            <PortfolioChart
+              points={shown}
+              period={period}
+              onPeriodChange={setPeriod}
+              onHover={setHover}
+              label={`Evolución del valor de ${selected.investment.name}`}
+            />
+          }
+          history={
+            <OperationHistory
+              single
+              operations={operations.filter((o) => o.investmentId === selected.investment.id)}
+              investments={investments}
+              onSelect={editOperation}
+            />
+          }
+          onAction={(action) => {
+            setSheet(action === 'price' ? { kind: 'price' } : { kind: 'operation', preset: action })
+          }}
+        />
       ) : (
         <>
-          <StaggerItem as="section" className="mt-10">
-            <Card className="p-2">
-              <h2 className="px-3 pt-3 pb-1 text-headline font-semibold">Tus inversiones</h2>
-              <ul>
-                {portfolio.positions.map((p) => (
-                  <InvestmentRow
-                    key={p.investment.id}
-                    position={p}
-                    trend={trends.get(p.investment.id) ?? []}
-                    dimmed={focus !== null && p.investment.type !== focus}
-                    onSelect={() => {
-                      select(p.investment.id)
-                    }}
-                  />
-                ))}
-              </ul>
-            </Card>
-          </StaggerItem>
-
-          <StaggerItem as="section" className="mt-10">
-            <SectionHeader title="Resumen" />
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-3">
-              <Card>
-                <p className="text-footnote font-semibold text-accent">Rentabilidad</p>
-                <p className="mt-2 text-[17px] leading-snug font-semibold text-pretty">
-                  {portfolio.returnRatio === null
-                    ? 'Aún sin datos suficientes.'
-                    : `Tu cartera ${portfolio.unrealized >= 0 ? 'gana' : 'pierde'} un ${formatReturn(Math.abs(portfolio.returnRatio)).replace('+', '')} sobre lo invertido.`}
-                </p>
-                <p className="mt-1.5 text-footnote text-label-2">
-                  Invertido: {formatMoney(portfolio.cost)}
-                </p>
-              </Card>
-              <Card>
-                <p className="text-footnote font-semibold text-green">Dividendos</p>
-                <p className="mt-2 text-[17px] leading-snug font-semibold text-pretty">
-                  {dividendsYear > 0
-                    ? `Este año has cobrado ${formatMoney(dividendsYear)}.`
-                    : 'Este año aún no has cobrado dividendos.'}
-                </p>
-                <p className="mt-1.5 text-footnote text-pretty text-label-2">
-                  Los ETFs y fondos de acumulación no reparten: reinvierten solos.
-                </p>
-              </Card>
-              <Card>
-                <p className="text-footnote font-semibold text-orange">Mejor inversión</p>
-                <p className="mt-2 text-[17px] leading-snug font-semibold text-pretty">
-                  {best && best.returnRatio !== null
-                    ? `${best.investment.symbol || best.investment.name} va a la cabeza, con un ${formatReturn(best.returnRatio)}.`
-                    : 'Apunta el precio actual para comparar.'}
-                </p>
-              </Card>
-            </div>
-          </StaggerItem>
-
-          <StaggerItem className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-5">
-            <div className="md:col-span-3">
-              <AllocationCard allocation={portfolio.allocation} focus={focus} onFocus={setFocus} />
-            </div>
-            <Card className="p-5 md:col-span-2 md:p-6">
-              <h3 className="text-headline font-semibold">Dividendos</h3>
-              <p className="mt-1.5 text-[28px] leading-none font-semibold tracking-[-0.03em]">
-                <Money cents={dividendsYear} />
-                <span className="text-[14px] font-medium tracking-normal text-label-2">
-                  {' '}
-                  en {year}
-                </span>
-              </p>
-              <div
-                role="img"
-                aria-label={`Dividendos por mes en ${year}`}
-                className="mt-4 flex h-12 items-end gap-1"
-              >
-                {dividendsByMonth.map((v, i) => {
-                  const max = Math.max(...dividendsByMonth, 1)
-                  return (
-                    <span
-                      key={i}
-                      title={`${MONTHS[i] ?? ''}: ${formatMoney(v)}`}
-                      className={cn(
-                        'min-h-[3px] flex-1 rounded-[3px]',
-                        v > 0 ? 'bg-green' : 'bg-fill',
-                      )}
-                      style={{ height: `${(v / max) * 100}%` }}
-                    />
-                  )
-                })}
-              </div>
-              <div className="mt-1.5 flex gap-1 text-[10px] text-label-3">
-                {MONTHS.map((m, i) => (
-                  <span key={i} className="flex-1 text-center">
-                    {m}
+          <StaggerItem as="section" aria-label="Valor de la cartera">
+            <Hero
+              label="Valor total"
+              value={hover?.value ?? portfolio.value}
+              gain={
+                (hover?.value ?? portfolio.value) -
+                (hover?.cash ?? portfolio.cash) -
+                (hover?.cost ?? portfolio.cost)
+              }
+              cost={hover?.cost ?? portfolio.cost}
+              caption={hover ? `el ${formatDayHeading(hover.date).toLowerCase()}` : 'sin vender'}
+            />
+            <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 sm:flex sm:flex-wrap sm:gap-x-10">
+              <Figure label="Invertido">{formatMoney(portfolio.cost)}</Figure>
+              {portfolio.cash > 0 && (
+                <Figure label="Efectivo">{formatMoney(portfolio.cash)}</Figure>
+              )}
+              {portfolio.realized !== 0 && (
+                <Figure label="Ganancia de ventas">
+                  <span className={portfolio.realized >= 0 ? 'text-income' : 'text-expense'}>
+                    {formatMoney(portfolio.realized, { sign: true })}
                   </span>
-                ))}
-              </div>
-            </Card>
+                </Figure>
+              )}
+              <Figure label="Dividendos">{formatMoney(portfolio.dividends)}</Figure>
+            </dl>
           </StaggerItem>
+
+          <StaggerItem className="mt-8">
+            <PortfolioChart
+              points={shown}
+              period={period}
+              onPeriodChange={setPeriod}
+              onHover={setHover}
+              label="Evolución del valor de tu cartera"
+            />
+            <p className="mt-3 text-center text-footnote text-pretty text-label-3">
+              Con los precios de tus operaciones y los que apuntas. Sin datos inventados.
+            </p>
+          </StaggerItem>
+
+          <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-8 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+            <div className="space-y-8">
+              <StaggerItem>
+                <HoldingsCard
+                  positions={portfolio.positions}
+                  filter={focus === 'cash' ? null : focus}
+                  onFilter={setFocus}
+                  onSelect={select}
+                />
+              </StaggerItem>
+              <StaggerItem className="hidden lg:block">
+                <OperationHistory
+                  operations={operations}
+                  investments={investments}
+                  onSelect={editOperation}
+                />
+              </StaggerItem>
+            </div>
+            <div className="space-y-8">
+              {portfolio.allocation.length > 0 && (
+                <StaggerItem>
+                  <AllocationCard
+                    allocation={portfolio.allocation}
+                    total={portfolio.value}
+                    focus={focus}
+                    onFocus={setFocus}
+                  />
+                </StaggerItem>
+              )}
+              {portfolio.held.length > 0 && (
+                <StaggerItem>
+                  <InsightsCard portfolio={portfolio} />
+                </StaggerItem>
+              )}
+              {/* En móvil, el historial va al final. */}
+              <StaggerItem className="lg:hidden">
+                <OperationHistory
+                  operations={operations}
+                  investments={investments}
+                  onSelect={editOperation}
+                />
+              </StaggerItem>
+            </div>
+          </div>
         </>
       )}
 
-      <OperationSheet
-        open={sheet?.kind === 'operation'}
-        onOpenChange={(open) => {
-          if (!open) setSheet(null)
-        }}
-        investment={selected?.investment ?? null}
-        kind={sheet?.kind === 'operation' ? sheet.preset : 'buy'}
-        operation={sheet?.kind === 'operation' ? (sheet.operation ?? null) : null}
-      />
+      {operationSheet}
       {selected && (
         <>
           <PriceSheet
             open={sheet?.kind === 'price'}
-            onOpenChange={(open) => {
-              if (!open) setSheet(null)
-            }}
+            onOpenChange={closeSheet}
             investment={selected.investment}
           />
           <InvestmentSheet
             open={sheet?.kind === 'edit'}
-            onOpenChange={(open) => {
-              if (!open) setSheet(null)
-            }}
+            onOpenChange={closeSheet}
             investment={selected.investment}
             onDeleted={() => {
               select(null)
@@ -497,5 +314,145 @@ export function PortfolioPage() {
         </>
       )}
     </Stagger>
+  )
+}
+
+/** La cifra grande y la ganancia, como en Bolsa. */
+function Hero({
+  label,
+  value,
+  gain,
+  cost,
+  caption,
+}: {
+  label: string
+  value: number
+  gain: number
+  cost: number
+  caption: string
+}) {
+  const ratio = cost > 0 ? gain / cost : null
+  return (
+    <div>
+      <p className="mb-1.5 text-footnote font-medium text-label-2">{label}</p>
+      <HeroMoney
+        cents={value}
+        className="text-[46px] leading-none tracking-[-0.05em] md:text-[64px]"
+      />
+      <p className="mt-3 flex flex-wrap items-baseline gap-x-2 text-[15px]">
+        <span className={cn('font-semibold tabular', gain >= 0 ? 'text-income' : 'text-expense')}>
+          {formatMoney(gain, { sign: true })}
+          {ratio !== null && ` (${formatReturn(ratio)})`}
+        </span>
+        <span className="text-label-2">{caption}</span>
+      </p>
+    </div>
+  )
+}
+
+type DetailAction = 'buy' | 'sell' | 'dividend' | 'price'
+
+const ACTIONS: { action: DetailAction; label: string; icon: typeof Plus }[] = [
+  { action: 'buy', label: 'Comprar', icon: Plus },
+  { action: 'sell', label: 'Vender', icon: Minus },
+  { action: 'dividend', label: 'Dividendo', icon: Coins },
+  { action: 'price', label: 'Precio', icon: Tag },
+]
+
+function InvestmentDetail({
+  position: p,
+  hover,
+  chart,
+  history,
+  onAction,
+}: {
+  position: Position
+  hover: ValuePoint | null
+  chart: ReactNode
+  history: ReactNode
+  onAction: (action: DetailAction) => void
+}) {
+  const unit = p.investment.type === 'stock' ? 'acciones' : 'participaciones'
+  const value = hover?.value ?? p.value
+  const cost = hover?.cost ?? p.cost
+  return (
+    <>
+      <StaggerItem as="section" aria-label="Valor de la inversión">
+        <Hero
+          label={p.quantity > 0 ? 'Valor de tu posición' : 'Posición cerrada'}
+          value={value}
+          gain={value - cost}
+          cost={cost}
+          caption={hover ? `el ${formatDayHeading(hover.date).toLowerCase()}` : 'sin vender'}
+        />
+        <p className="mt-2 text-footnote text-label-2">
+          {p.price === null
+            ? 'Sin precio actual'
+            : `Precio ${formatMoney(p.price)}${p.priceDate ? ` · ${p.investment.priceDate ? 'apuntado' : 'de tu última operación'} ${formatShortDate(p.priceDate).toLowerCase()}` : ''}`}
+        </p>
+      </StaggerItem>
+
+      <StaggerItem className="mt-8">{chart}</StaggerItem>
+
+      <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-10 lg:grid-cols-2">
+        <div className="space-y-4">
+          <StaggerItem className="grid grid-cols-4 gap-2">
+            {ACTIONS.map(({ action, label, icon: Icon }) => (
+              <button
+                key={action}
+                type="button"
+                onClick={() => {
+                  onAction(action)
+                }}
+                className="flex cursor-pointer flex-col items-center gap-1.5 rounded-[18px] bg-surface py-3.5 text-[12.5px] font-medium shadow-card transition-transform duration-200 active:scale-95"
+              >
+                <span className="flex size-9 items-center justify-center rounded-full bg-accent/11 text-accent">
+                  <Icon className="size-[18px]" strokeWidth={2.2} />
+                </span>
+                {label}
+              </button>
+            ))}
+          </StaggerItem>
+
+          <StaggerItem className="grid grid-cols-2 gap-3">
+            <StatTile label="Tienes" value={formatQuantity(p.quantity)} meta={unit} />
+            <StatTile
+              label="Precio medio"
+              value={p.averagePrice === null ? '—' : formatMoney(p.averagePrice)}
+              meta={p.price === null ? 'Sin precio actual' : `Ahora ${formatMoney(p.price)}`}
+            />
+            <StatTile label="Invertido" cents={p.cost} />
+            <StatTile
+              label="Ganancia sin vender"
+              value={
+                <span className={p.unrealized >= 0 ? 'text-income' : 'text-expense'}>
+                  {formatMoney(p.unrealized, { sign: true })}
+                </span>
+              }
+              meta={p.returnRatio === null ? undefined : formatReturn(p.returnRatio)}
+            />
+            {p.realized !== 0 && (
+              <StatTile
+                label="Ganancia de ventas"
+                value={
+                  <span className={p.realized >= 0 ? 'text-income' : 'text-expense'}>
+                    {formatMoney(p.realized, { sign: true })}
+                  </span>
+                }
+              />
+            )}
+            {p.dividends > 0 && <StatTile label="Dividendos" cents={p.dividends} />}
+          </StaggerItem>
+
+          <StaggerItem>
+            <p className="px-1 text-footnote text-pretty text-label-3">
+              La gráfica usa los precios de tus operaciones y los que apuntas con «Precio».
+            </p>
+          </StaggerItem>
+        </div>
+
+        <StaggerItem>{history}</StaggerItem>
+      </div>
+    </>
   )
 }

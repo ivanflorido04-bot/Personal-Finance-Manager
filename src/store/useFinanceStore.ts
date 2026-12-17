@@ -5,6 +5,7 @@ import { INITIAL_BALANCE_CATEGORY } from '@/features/transactions/categories'
 import { today, type ISODate } from '@/lib/dates'
 import { getSavedByGoal } from '@/lib/finance'
 import { createId } from '@/lib/id'
+import { migrateOperation } from '@/lib/portfolio'
 import { chargeId, dayBefore, dueOccurrences } from '@/lib/recurring'
 import { type Cents } from '@/lib/money'
 import {
@@ -19,7 +20,7 @@ import {
 } from '@/types/models'
 
 export const STORAGE_KEY = 'pfm-data'
-export const STORAGE_VERSION = 3
+export const STORAGE_VERSION = 4
 
 export type TransactionInput = Omit<Transaction, 'id' | 'createdAt'>
 export type GoalInput = Omit<Goal, 'id' | 'createdAt'>
@@ -96,7 +97,8 @@ export const emptyData: FinanceData = {
 
 /** Completa datos de versiones anteriores con lo que les falte. */
 export function normalizeData(data: Partial<FinanceData>): FinanceData {
-  return { ...emptyData, ...data }
+  const merged = { ...emptyData, ...data }
+  return { ...merged, operations: merged.operations.map(migrateOperation) }
 }
 
 function chargeTransaction(r: RecurringExpense, date: ISODate, amount = r.amount): Transaction {
@@ -442,7 +444,8 @@ export const useFinanceStore = create<FinanceState>()(
         settings,
       }),
       // Cuando cambie el formato de los datos, se sube STORAGE_VERSION y se migra aquí.
-      // v2: gastos recurrentes. v3: cartera de inversión.
+      // v2: gastos recurrentes. v3: cartera de inversión. v4: efectivo del bróker
+      // (`source` en lugar de `affectsBalance`).
       migrate: (persisted) => normalizeData(persisted as Partial<FinanceData>),
     },
   ),

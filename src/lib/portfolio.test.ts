@@ -3,7 +3,9 @@ import { type Investment, type InvestmentOperation } from '@/types/models'
 import {
   cutSeries,
   formatReturn,
+  getBrokerCash,
   getInvestedCash,
+  migrateOperation,
   getPortfolio,
   getPosition,
   getValueSeries,
@@ -30,7 +32,7 @@ const op = (over: Partial<InvestmentOperation>): InvestmentOperation => ({
   quantity: 0,
   amount: 0,
   fee: 0,
-  affectsBalance: true,
+  source: 'available',
   note: '',
   createdAt: `2026-01-01T00:00:0${String(n % 10)}.000Z`,
   ...over,
@@ -96,7 +98,7 @@ describe('getPortfolio', () => {
       ],
     )
     expect(p.value).toBe(40_000)
-    expect(p.allocation.map((a) => [a.type, a.share])).toEqual([
+    expect(p.allocation.map((a) => [a.key, a.share])).toEqual([
       ['etf', 0.75],
       ['crypto', 0.25],
     ])
@@ -110,7 +112,7 @@ describe('getInvestedCash', () => {
         op({ quantity: 1, amount: 10_000, fee: 100 }),
         op({ kind: 'sell', quantity: 1, amount: 12_000, fee: 100 }),
         op({ kind: 'dividend', amount: 300 }),
-        op({ quantity: 1, amount: 50_000, affectsBalance: false }),
+        op({ quantity: 1, amount: 50_000, source: 'external' }),
       ]),
     ).toBe(10_100 - 11_900 - 300)
   })
@@ -133,7 +135,7 @@ describe('series', () => {
       ['2026-07-01', 30_000],
     ])
     const month = cutSeries(series, '1M', '2026-07-01')
-    expect(month[0]).toEqual({ date: '2026-06-01', value: 10_000, cost: 10_000 })
+    expect(month[0]).toEqual({ date: '2026-06-01', value: 10_000, cost: 10_000, cash: 0 })
     expect(month).toHaveLength(3)
   })
 })
@@ -149,5 +151,38 @@ describe('formato', () => {
   it('muestra la rentabilidad con signo', () => {
     expect(formatReturn(0.108)).toBe('+10,8 %')
     expect(formatReturn(-0.098)).toBe('−9,8 %')
+  })
+})
+
+describe('efectivo del bróker', () => {
+  const ops = () => [
+    op({ kind: 'deposit', investmentId: null, amount: 100_000 }),
+    op({ quantity: 2, amount: 60_000, fee: 100, source: 'broker' }),
+    op({ kind: 'dividend', amount: 500, source: 'broker' }),
+    op({ kind: 'withdrawal', investmentId: null, amount: 10_000 }),
+  ]
+
+  it('suma ingresos, resta retiradas y lo que se compra desde el bróker', () => {
+    expect(getBrokerCash(ops())).toBe(100_000 - 60_100 + 500 - 10_000)
+  })
+
+  it('el ingreso desde el disponible lo resta del disponible; lo demás no', () => {
+    expect(getInvestedCash(ops())).toBe(100_000 - 10_000)
+  })
+
+  it('el efectivo cuenta en el valor total y en el reparto', () => {
+    const p = getPortfolio([inv()], ops())
+    expect(p.cash).toBe(30_400)
+    expect(p.value).toBe(60_000 + 30_400)
+    expect(p.allocation.map((a) => a.key)).toEqual(['etf', 'cash'])
+  })
+})
+
+describe('migrateOperation', () => {
+  it('convierte affectsBalance en source', () => {
+    const { source: _s, ...old } = op({})
+    expect(migrateOperation({ ...old, affectsBalance: false }).source).toBe('external')
+    expect(migrateOperation({ ...old, affectsBalance: true }).source).toBe('available')
+    expect('affectsBalance' in migrateOperation({ ...old, affectsBalance: true })).toBe(false)
   })
 })
